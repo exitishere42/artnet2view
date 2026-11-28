@@ -120,6 +120,9 @@ public class FixtureInspector extends VBox {
             if (spinPitch != null && spinPitch.getValueFactory() != null) {
                 spinPitch.getValueFactory().setValue(t.pitch());
             }
+            if (spinRoll != null && spinRoll.getValueFactory() != null) {
+                spinRoll.getValueFactory().setValue(t.roll());
+            }
         } finally {
             suppressSync = false;
         }
@@ -186,7 +189,8 @@ public class FixtureInspector extends VBox {
                 Fixture updated = new Fixture(
                         activeFixture.id(), n, activeFixture.type(), activeFixture.universe(),
                         activeFixture.startChannel(), activeFixture.channelCount(), activeFixture.transform(),
-                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle()
+                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle(),
+                        activeFixture.dmxMode()
                 );
                 notifyFixtureUpdated(updated);
             }
@@ -206,7 +210,8 @@ public class FixtureInspector extends VBox {
                 Fixture updated = new Fixture(
                         activeFixture.id(), activeFixture.name(), activeFixture.type(), n,
                         activeFixture.startChannel(), activeFixture.channelCount(), activeFixture.transform(),
-                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle()
+                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle(),
+                        activeFixture.dmxMode()
                 );
                 notifyFixtureUpdated(updated);
             }
@@ -222,7 +227,8 @@ public class FixtureInspector extends VBox {
                 Fixture updated = new Fixture(
                         activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
                         n, activeFixture.channelCount(), activeFixture.transform(),
-                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle()
+                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle(),
+                        activeFixture.dmxMode()
                 );
                 notifyFixtureUpdated(updated);
             }
@@ -242,17 +248,16 @@ public class FixtureInspector extends VBox {
         spinX.setPrefWidth(72);
         spinY.setPrefWidth(72);
         spinZ.setPrefWidth(72);
+        spinX.setEditable(true);
+        spinY.setEditable(true);
+        spinZ.setEditable(true);
 
         javafx.beans.value.ChangeListener<Double> posListener = (obs, o, n) -> {
             if (suppressSync || activeFixture == null) {
                 return;
             }
             Transform3D t = activeFixture.transform().withPosition(spinX.getValue(), spinY.getValue(), spinZ.getValue());
-            Fixture updated = new Fixture(
-                    activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
-                    activeFixture.startChannel(), activeFixture.channelCount(), t,
-                    activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle()
-            );
+            Fixture updated = activeFixture.withTransform(t);
             notifyFixtureUpdated(updated);
         };
         spinX.valueProperty().addListener(posListener);
@@ -307,92 +312,135 @@ public class FixtureInspector extends VBox {
 
         posBox.getChildren().add(posGrid);
 
-        // Rotation (Moving Head)
-        if (fixture.type().isMovingHead()) {
-            VBox rotBox = new VBox(4);
-            rotBox.getChildren().add(new Label("Pan / Tilt Ausrichtung:"));
-            GridPane rotGrid = new GridPane();
-            rotGrid.setHgap(4);
-            rotGrid.setVgap(4);
+        // Rotation Box (Pan / Tilt / Roll in Grad für alle Fixture-Typen)
+        VBox rotBox = new VBox(6);
+        rotBox.getChildren().add(new Label("Rotation (in Grad):"));
+        GridPane rotGrid = new GridPane();
+        rotGrid.setHgap(4);
+        rotGrid.setVgap(6);
 
-            spinYaw = new Spinner<>(-180.0, 180.0, fixture.transform().yaw(), 5.0);
-            spinPitch = new Spinner<>(-90.0, 90.0, fixture.transform().pitch(), 5.0);
-            spinYaw.setPrefWidth(72);
-            spinPitch.setPrefWidth(72);
+        spinYaw = new Spinner<>(-180.0, 180.0, fixture.transform().yaw(), 5.0);
+        spinPitch = new Spinner<>(-180.0, 180.0, fixture.transform().pitch(), 5.0);
+        spinRoll = new Spinner<>(-180.0, 180.0, fixture.transform().roll(), 5.0);
+        spinYaw.setPrefWidth(72);
+        spinPitch.setPrefWidth(72);
+        spinRoll.setPrefWidth(72);
+        spinYaw.setEditable(true);
+        spinPitch.setEditable(true);
+        spinRoll.setEditable(true);
 
-            javafx.beans.value.ChangeListener<Double> rotListener = (obs, o, n) -> {
-                if (suppressSync || activeFixture == null) {
-                    return;
+        javafx.beans.value.ChangeListener<Double> rotListener = (obs, o, n) -> {
+            if (suppressSync || activeFixture == null) {
+                return;
+            }
+            double pitch = spinPitch.getValue() != null ? spinPitch.getValue() : 0.0;
+            double yaw = spinYaw.getValue() != null ? spinYaw.getValue() : 0.0;
+            double roll = spinRoll.getValue() != null ? spinRoll.getValue() : 0.0;
+            Transform3D t = activeFixture.transform().withRotation(pitch, yaw, roll);
+            Fixture updated = activeFixture.withTransform(t);
+            notifyFixtureUpdated(updated);
+        };
+        spinYaw.valueProperty().addListener(rotListener);
+        spinPitch.valueProperty().addListener(rotListener);
+        spinRoll.valueProperty().addListener(rotListener);
+
+        Button btnYawLeft = new Button("◀");
+        btnYawLeft.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
+        btnYawLeft.setOnAction(e -> spinYaw.decrement(1));
+
+        Button btnYawRight = new Button("▶");
+        btnYawRight.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
+        btnYawRight.setOnAction(e -> spinYaw.increment(1));
+
+        Button btnPitchDown = new Button("▼");
+        btnPitchDown.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
+        btnPitchDown.setOnAction(e -> spinPitch.decrement(1));
+
+        Button btnPitchUp = new Button("▲");
+        btnPitchUp.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
+        btnPitchUp.setOnAction(e -> spinPitch.increment(1));
+
+        Button btnRollLeft = new Button("↺");
+        btnRollLeft.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
+        btnRollLeft.setOnAction(e -> spinRoll.decrement(1));
+
+        Button btnRollRight = new Button("↻");
+        btnRollRight.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
+        btnRollRight.setOnAction(e -> spinRoll.increment(1));
+
+        rotGrid.add(new Label("Pan:"), 0, 0);
+        rotGrid.add(btnYawLeft, 1, 0);
+        rotGrid.add(spinYaw, 2, 0);
+        rotGrid.add(btnYawRight, 3, 0);
+
+        rotGrid.add(new Label("Tilt:"), 0, 1);
+        rotGrid.add(btnPitchDown, 1, 1);
+        rotGrid.add(spinPitch, 2, 1);
+        rotGrid.add(btnPitchUp, 3, 1);
+
+        rotGrid.add(new Label("Roll:"), 0, 2);
+        rotGrid.add(btnRollLeft, 1, 2);
+        rotGrid.add(spinRoll, 2, 2);
+        rotGrid.add(btnRollRight, 3, 2);
+
+        rotBox.getChildren().add(rotGrid);
+
+        // Quick Presets
+        HBox presetBox = new HBox(4);
+        presetBox.setAlignment(Pos.CENTER_LEFT);
+
+        Button btnPresetDown = new Button("Unten");
+        btnPresetDown.setStyle("-fx-font-size: 10px; -fx-padding: 2px 6px;");
+        btnPresetDown.setOnAction(e -> setRotationValues(0.0, 0.0, 0.0));
+
+        Button btnPresetFront = new Button("Front");
+        btnPresetFront.setStyle("-fx-font-size: 10px; -fx-padding: 2px 6px;");
+        btnPresetFront.setOnAction(e -> setRotationValues(90.0, 0.0, 0.0));
+
+        Button btnPresetUp = new Button("Oben");
+        btnPresetUp.setStyle("-fx-font-size: 10px; -fx-padding: 2px 6px;");
+        btnPresetUp.setOnAction(e -> setRotationValues(180.0, 0.0, 0.0));
+
+        Button btnPresetReset = new Button("Reset");
+        btnPresetReset.setStyle("-fx-font-size: 10px; -fx-padding: 2px 6px;");
+        btnPresetReset.setOnAction(e -> setRotationValues(0.0, 0.0, 0.0));
+
+        presetBox.getChildren().addAll(btnPresetDown, btnPresetFront, btnPresetUp, btnPresetReset);
+        rotBox.getChildren().add(presetBox);
+
+        // Invert Checkboxes (only relevant for moving heads with motorized Pan/Tilt)
+        VBox invertBox = null;
+        if (fixture.isMovingHead()) {
+            invertBox = new VBox(6);
+            CheckBox chkPanInvert = new CheckBox("Pan invertieren");
+            chkPanInvert.setSelected(fixture.panInvert());
+            chkPanInvert.setOnAction(e -> {
+                if (activeFixture != null) {
+                    Fixture updated = new Fixture(
+                            activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
+                            activeFixture.startChannel(), activeFixture.channelCount(), activeFixture.transform(),
+                            chkPanInvert.isSelected(), activeFixture.tiltInvert(), activeFixture.beamAngle(),
+                            activeFixture.dmxMode()
+                    );
+                    notifyFixtureUpdated(updated);
                 }
-                Transform3D t = activeFixture.transform().withRotation(spinPitch.getValue(), spinYaw.getValue(), activeFixture.transform().roll());
-                Fixture updated = new Fixture(
-                        activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
-                        activeFixture.startChannel(), activeFixture.channelCount(), t,
-                        activeFixture.panInvert(), activeFixture.tiltInvert(), activeFixture.beamAngle()
-                );
-                notifyFixtureUpdated(updated);
-            };
-            spinYaw.valueProperty().addListener(rotListener);
-            spinPitch.valueProperty().addListener(rotListener);
+            });
 
-            Button btnYawLeft = new Button("◀");
-            btnYawLeft.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
-            btnYawLeft.setOnAction(e -> spinYaw.decrement(1));
-
-            Button btnYawRight = new Button("▶");
-            btnYawRight.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
-            btnYawRight.setOnAction(e -> spinYaw.increment(1));
-
-            Button btnPitchDown = new Button("▼");
-            btnPitchDown.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
-            btnPitchDown.setOnAction(e -> spinPitch.decrement(1));
-
-            Button btnPitchUp = new Button("▲");
-            btnPitchUp.setStyle("-fx-font-size: 10px; -fx-padding: 3px 6px;");
-            btnPitchUp.setOnAction(e -> spinPitch.increment(1));
-
-            rotGrid.add(new Label("Pan:"), 0, 0);
-            rotGrid.add(btnYawLeft, 1, 0);
-            rotGrid.add(spinYaw, 2, 0);
-            rotGrid.add(btnYawRight, 3, 0);
-
-            rotGrid.add(new Label("Tilt:"), 0, 1);
-            rotGrid.add(btnPitchDown, 1, 1);
-            rotGrid.add(spinPitch, 2, 1);
-            rotGrid.add(btnPitchUp, 3, 1);
-
-            rotBox.getChildren().add(rotGrid);
-            posBox.getChildren().add(rotBox);
+            CheckBox chkTiltInvert = new CheckBox("Tilt invertieren");
+            chkTiltInvert.setSelected(fixture.tiltInvert());
+            chkTiltInvert.setOnAction(e -> {
+                if (activeFixture != null) {
+                    Fixture updated = new Fixture(
+                            activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
+                            activeFixture.startChannel(), activeFixture.channelCount(), activeFixture.transform(),
+                            activeFixture.panInvert(), chkTiltInvert.isSelected(), activeFixture.beamAngle(),
+                            activeFixture.dmxMode()
+                    );
+                    notifyFixtureUpdated(updated);
+                }
+            });
+            invertBox.getChildren().addAll(chkPanInvert, chkTiltInvert);
         }
-
-        // Invert Checkboxes
-        VBox invertBox = new VBox(6);
-        CheckBox chkPanInvert = new CheckBox("Pan invertieren");
-        chkPanInvert.setSelected(fixture.panInvert());
-        chkPanInvert.setOnAction(e -> {
-            if (activeFixture != null) {
-                Fixture updated = new Fixture(
-                        activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
-                        activeFixture.startChannel(), activeFixture.channelCount(), activeFixture.transform(),
-                        chkPanInvert.isSelected(), activeFixture.tiltInvert(), activeFixture.beamAngle()
-                );
-                notifyFixtureUpdated(updated);
-            }
-        });
-
-        CheckBox chkTiltInvert = new CheckBox("Tilt invertieren");
-        chkTiltInvert.setSelected(fixture.tiltInvert());
-        chkTiltInvert.setOnAction(e -> {
-            if (activeFixture != null) {
-                Fixture updated = new Fixture(
-                        activeFixture.id(), activeFixture.name(), activeFixture.type(), activeFixture.universe(),
-                        activeFixture.startChannel(), activeFixture.channelCount(), activeFixture.transform(),
-                        activeFixture.panInvert(), chkTiltInvert.isSelected(), activeFixture.beamAngle()
-                );
-                notifyFixtureUpdated(updated);
-            }
-        });
-        invertBox.getChildren().addAll(chkPanInvert, chkTiltInvert);
 
         // Delete Button
         Button delBtn = new Button("Fixture löschen");
@@ -413,10 +461,25 @@ public class FixtureInspector extends VBox {
                 patchGrid,
                 new Separator(),
                 posBox,
-                invertBox,
                 new Separator(),
-                delBtn
+                rotBox
         );
+        if (invertBox != null) {
+            contentBox.getChildren().addAll(new Separator(), invertBox);
+        }
+        contentBox.getChildren().addAll(new Separator(), delBtn);
+    }
+
+    private void setRotationValues(double pitch, double yaw, double roll) {
+        if (spinPitch != null && spinPitch.getValueFactory() != null) {
+            spinPitch.getValueFactory().setValue(pitch);
+        }
+        if (spinYaw != null && spinYaw.getValueFactory() != null) {
+            spinYaw.getValueFactory().setValue(yaw);
+        }
+        if (spinRoll != null && spinRoll.getValueFactory() != null) {
+            spinRoll.getValueFactory().setValue(roll);
+        }
     }
 
     private void updateTrussUI(TrussElement truss) {
