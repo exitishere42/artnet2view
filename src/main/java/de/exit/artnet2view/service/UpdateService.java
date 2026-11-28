@@ -3,7 +3,6 @@ package de.exit.artnet2view.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.exit.artnet2view.Main;
-import de.exit.artnet2view.core.model.UpdateChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,28 +16,25 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
- * Automatischer GitHub Release- & Snapshot-Update-Service für artnet2view.
- * Asynchrones Abrufen von GitHub-Metadaten für Release- und Snapshot-Kanäle
- * und nahtlose plattformübergreifende In-App-Updates (Windows & Linux).
+ * Automatischer GitHub Release-Update-Service für artnet2view.
+ * Asynchrones Abrufen von GitHub-Metadaten für offizielle SemVer-Vollversionen
+ * und nahtlose plattformübergreifende In-App-Updates (Windows &amp; Linux).
  */
 public class UpdateService {
 
     private static final Logger log = LoggerFactory.getLogger(UpdateService.class);
 
-    public static final String FALLBACK_VERSION = "0.7.0-SNAPSHOT";
+    public static final String FALLBACK_VERSION = "0.9.0";
     public static final String CURRENT_VERSION = resolveCurrentVersion();
     public static final String BUILD_TIMESTAMP = resolveBuildTimestamp();
 
     public static final String GITHUB_REPO = "exitishere42/artnet2view";
     public static final String API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
-    public static final String SNAPSHOT_TAG = "snapshot";
-    public static final String SNAPSHOT_API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/tags/" + SNAPSHOT_TAG;
     public static final String REPO_URL = "https://github.com/" + GITHUB_REPO;
 
     private static String resolveBuildTimestamp() {
@@ -54,10 +50,6 @@ public class UpdateService {
         } catch (Exception ignored) {
         }
         return "";
-    }
-
-    public static boolean isSnapshot() {
-        return CURRENT_VERSION != null && CURRENT_VERSION.toUpperCase().contains("SNAPSHOT");
     }
 
     private static String resolveCurrentVersion() {
@@ -93,25 +85,17 @@ public class UpdateService {
             String appImageDownloadUrl,
             String appImageFileName,
             long appImageSize,
-            String publishedAt,
-            UpdateChannel channel
+            String publishedAt
     ) {
         public ReleaseInfo(String tagName, String name, String body, String htmlUrl, boolean isNewer,
                            String jarDownloadUrl, String jarFileName, long jarSize,
                            String appImageDownloadUrl, String appImageFileName, long appImageSize) {
             this(tagName, name, body, htmlUrl, isNewer, jarDownloadUrl, jarFileName, jarSize,
-                    appImageDownloadUrl, appImageFileName, appImageSize, "", UpdateChannel.RELEASE);
+                    appImageDownloadUrl, appImageFileName, appImageSize, "");
         }
     }
 
     public static CompletableFuture<ReleaseInfo> checkLatestRelease() {
-        return checkLatestRelease(isSnapshot() ? UpdateChannel.SNAPSHOT : UpdateChannel.RELEASE);
-    }
-
-    public static CompletableFuture<ReleaseInfo> checkLatestRelease(UpdateChannel channel) {
-        final UpdateChannel targetChannel = channel != null ? channel : UpdateChannel.RELEASE;
-        final String endpoint = targetChannel == UpdateChannel.SNAPSHOT ? SNAPSHOT_API_URL : API_URL;
-
         return CompletableFuture.supplyAsync(() -> {
             try {
                 HttpClient client = HttpClient.newBuilder()
@@ -120,7 +104,7 @@ public class UpdateService {
                         .build();
 
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(endpoint))
+                        .uri(URI.create(API_URL))
                         .timeout(Duration.ofSeconds(10))
                         .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
                         .header("Accept", "application/vnd.github.v3+json")
@@ -129,22 +113,18 @@ public class UpdateService {
 
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() != 200) {
-                    throw new IllegalStateException("GitHub API Fehler (" + targetChannel + "): HTTP " + response.statusCode());
+                    throw new IllegalStateException("GitHub API Fehler: HTTP " + response.statusCode());
                 }
 
-                return parseReleaseJson(response.body(), CURRENT_VERSION, targetChannel);
+                return parseReleaseJson(response.body(), CURRENT_VERSION);
             } catch (Exception e) {
-                log.warn("Konnte GitHub Releases für Kanal {} nicht abrufen: {}", targetChannel, e.getMessage());
+                log.warn("Konnte GitHub Releases nicht abrufen: {}", e.getMessage());
                 throw new RuntimeException(e);
             }
         });
     }
 
     public static ReleaseInfo parseReleaseJson(String jsonBody, String currentVersion) throws Exception {
-        return parseReleaseJson(jsonBody, currentVersion, UpdateChannel.RELEASE);
-    }
-
-    public static ReleaseInfo parseReleaseJson(String jsonBody, String currentVersion, UpdateChannel targetChannel) throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode root = mapper.readTree(jsonBody);
 
@@ -181,12 +161,7 @@ public class UpdateService {
             }
         }
 
-        boolean isNewer;
-        if (targetChannel == UpdateChannel.SNAPSHOT) {
-            isNewer = isSnapshotNewer(publishedAt, BUILD_TIMESTAMP, currentVersion);
-        } else {
-            isNewer = isReleaseNewer(tagName, currentVersion);
-        }
+        boolean isNewer = isReleaseNewer(tagName, currentVersion);
 
         return new ReleaseInfo(
                 tagName,
@@ -200,56 +175,20 @@ public class UpdateService {
                 appImageUrl,
                 appImageName,
                 appImageSize,
-                publishedAt,
-                targetChannel
+                publishedAt
         );
-    }
-
-    public static boolean isSnapshotNewer(String publishedAt, String localTimestamp, String currentVersion) {
-        if (currentVersion != null && !currentVersion.toUpperCase().contains("SNAPSHOT")) {
-            return true;
-        }
-
-        if (publishedAt == null || publishedAt.isBlank() || localTimestamp == null || localTimestamp.isBlank()) {
-            return false;
-        }
-
-        try {
-            Instant remoteTime = Instant.parse(publishedAt);
-            Instant localTime = Instant.parse(localTimestamp);
-            return remoteTime.isAfter(localTime);
-        } catch (Exception e) {
-            return false;
-        }
     }
 
     /**
      * Prüft, ob das neueste stabile Release neuer ist als die installierte Version.
-     * <p>
-     * Wenn der Nutzer einen Snapshot verwendet, wird das Release nur dann als neuer markiert,
-     * wenn das Release-Tag eine höhere Version als die Basis des Snapshots darstellt.
-     * Beispiel: Snapshot "0.7.0-SNAPSHOT" und Release "v0.7.0" → kein Update (false).
-     *           Snapshot "0.7.0-SNAPSHOT" und Release "v0.8.0" → Update verfügbar (true).
-     * </p>
      *
-     * @param latestTag      Neuestes Release-Tag auf GitHub (z. B. "v0.7.0")
-     * @param currentVersion Aktuell installierte Version (z. B. "0.7.0-SNAPSHOT")
+     * @param latestTag      Neuestes Release-Tag auf GitHub (z. B. "v0.9.0")
+     * @param currentVersion Aktuell installierte Version (z. B. "0.8.0")
      * @return true, wenn das Release neuer als die aktuelle Version ist
      */
     public static boolean isReleaseNewer(String latestTag, String currentVersion) {
         if (latestTag == null || currentVersion == null) {
             return false;
-        }
-        if (currentVersion.toUpperCase().contains("SNAPSHOT")) {
-            // Snapshot-Basis-Version extrahieren (z.B. "0.7.0-SNAPSHOT" → "0.7.0")
-            String snapshotBase = currentVersion.toUpperCase().replace("-SNAPSHOT", "").trim();
-            String cleanTag = latestTag.trim().replaceAll("^[^0-9]+", "");
-            // Wenn das Release-Tag identisch mit der Snapshot-Basis ist, gibt es kein neues Release
-            if (cleanTag.equalsIgnoreCase(snapshotBase)) {
-                return false;
-            }
-            // Ansonsten prüfen, ob das Release-Tag wirklich neuer ist als die Snapshot-Basis
-            return isVersionNewer(latestTag, snapshotBase);
         }
         return isVersionNewer(latestTag, currentVersion);
     }
