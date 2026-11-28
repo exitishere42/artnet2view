@@ -261,6 +261,10 @@ public class RightDockView extends VBox {
         projectExplorerView.rebuildTree();
     }
 
+    public void syncExplorerSelection() {
+        projectExplorerView.syncActiveSelection();
+    }
+
     public FixtureInspector getInspector() {
         return fixtureInspector;
     }

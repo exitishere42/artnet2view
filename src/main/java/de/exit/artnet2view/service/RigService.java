@@ -6,10 +6,15 @@ import de.exit.artnet2view.core.model.Transform3D;
 import de.exit.artnet2view.core.model.TrussElement;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleObjectProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -24,8 +29,11 @@ public class RigService {
     private final ObjectProperty<RigProject> activeProjectProperty = new SimpleObjectProperty<>();
     private final ObjectProperty<Fixture> selectedFixtureProperty = new SimpleObjectProperty<>(null);
     private final ObjectProperty<TrussElement> selectedTrussProperty = new SimpleObjectProperty<>(null);
+    private final ObservableList<Fixture> selectedFixtures = FXCollections.observableArrayList();
+    private final ObservableList<Fixture> unmodifiableSelectedFixtures = FXCollections.unmodifiableObservableList(selectedFixtures);
 
     private Fixture copiedFixture = null;
+    private final List<Fixture> copiedFixtures = new ArrayList<>();
     private TrussElement copiedTruss = null;
 
     public RigService(RigRepository repository) {
@@ -91,7 +99,12 @@ public class RigService {
         }
         getActiveProject().removeFixture(oldFixture.id());
         getActiveProject().addFixture(updatedFixture);
-        if (selectedFixtureProperty.get() != null && selectedFixtureProperty.get().equals(oldFixture)) {
+        for (int i = 0; i < selectedFixtures.size(); i++) {
+            if (Objects.equals(selectedFixtures.get(i).id(), oldFixture.id())) {
+                selectedFixtures.set(i, updatedFixture);
+            }
+        }
+        if (selectedFixtureProperty.get() != null && Objects.equals(selectedFixtureProperty.get().id(), oldFixture.id())) {
             selectedFixtureProperty.set(updatedFixture);
         }
     }
@@ -99,8 +112,9 @@ public class RigService {
     public void removeFixture(Long id) {
         if (id != null) {
             getActiveProject().removeFixture(id);
+            selectedFixtures.removeIf(f -> Objects.equals(f.id(), id));
             if (selectedFixtureProperty.get() != null && id.equals(selectedFixtureProperty.get().id())) {
-                selectedFixtureProperty.set(null);
+                selectedFixtureProperty.set(selectedFixtures.isEmpty() ? null : selectedFixtures.get(selectedFixtures.size() - 1));
             }
         }
     }
@@ -133,19 +147,24 @@ public class RigService {
     }
 
     public void clearSelection() {
+        selectedFixtures.clear();
         selectedFixtureProperty.set(null);
         selectedTrussProperty.set(null);
     }
 
     /**
-     * Deletes the currently selected fixture or truss element from the rig.
+     * Deletes all currently selected fixtures or selected truss element from the rig.
      *
      * @return true if an element was selected and removed, false otherwise
      */
     public boolean deleteSelection() {
-        Fixture selectedFix = getSelectedFixture();
-        if (selectedFix != null) {
-            removeFixture(selectedFix.id());
+        if (!selectedFixtures.isEmpty()) {
+            List<Fixture> toDelete = new ArrayList<>(selectedFixtures);
+            selectedFixtures.clear();
+            selectedFixtureProperty.set(null);
+            for (Fixture f : toDelete) {
+                getActiveProject().removeFixture(f.id());
+            }
             return true;
         }
         TrussElement selectedTruss = getSelectedTruss();
@@ -162,7 +181,46 @@ public class RigService {
 
     public void setSelectedFixture(Fixture fixture) {
         selectedTrussProperty.set(null);
-        selectedFixtureProperty.set(fixture);
+        selectedFixtures.clear();
+        if (fixture != null) {
+            selectedFixtures.add(fixture);
+            selectedFixtureProperty.set(fixture);
+        } else {
+            selectedFixtureProperty.set(null);
+        }
+    }
+
+    public ObservableList<Fixture> getSelectedFixtures() {
+        return unmodifiableSelectedFixtures;
+    }
+
+    public ObservableList<Fixture> selectedFixturesProperty() {
+        return selectedFixtures;
+    }
+
+    public void setSelectedFixtures(List<Fixture> fixtures) {
+        selectedTrussProperty.set(null);
+        selectedFixtures.clear();
+        if (fixtures != null) {
+            for (Fixture f : fixtures) {
+                if (f != null && selectedFixtures.stream().noneMatch(existing -> Objects.equals(existing.id(), f.id()))) {
+                    selectedFixtures.add(f);
+                }
+            }
+        }
+        selectedFixtureProperty.set(selectedFixtures.isEmpty() ? null : selectedFixtures.get(selectedFixtures.size() - 1));
+    }
+
+    public void toggleFixtureSelection(Fixture fixture) {
+        if (fixture == null) {
+            return;
+        }
+        selectedTrussProperty.set(null);
+        boolean removed = selectedFixtures.removeIf(f -> Objects.equals(f.id(), fixture.id()));
+        if (!removed) {
+            selectedFixtures.add(fixture);
+        }
+        selectedFixtureProperty.set(selectedFixtures.isEmpty() ? null : selectedFixtures.get(selectedFixtures.size() - 1));
     }
 
     public ObjectProperty<Fixture> selectedFixtureProperty() {
@@ -174,6 +232,7 @@ public class RigService {
     }
 
     public void setSelectedTruss(TrussElement truss) {
+        selectedFixtures.clear();
         selectedFixtureProperty.set(null);
         selectedTrussProperty.set(truss);
     }
@@ -186,10 +245,12 @@ public class RigService {
      * Copies the currently selected entity (Fixture or TrussElement) into the internal clipboard.
      */
     public void copySelection() {
-        if (selectedFixtureProperty.get() != null) {
-            this.copiedFixture = selectedFixtureProperty.get();
+        copiedFixtures.clear();
+        if (!selectedFixtures.isEmpty()) {
+            this.copiedFixtures.addAll(selectedFixtures);
+            this.copiedFixture = selectedFixtures.get(0);
             this.copiedTruss = null;
-            log.info("Copied fixture: {}", copiedFixture.name());
+            log.info("Copied {} fixture(s)", copiedFixtures.size());
         } else if (selectedTrussProperty.get() != null) {
             this.copiedTruss = selectedTrussProperty.get();
             this.copiedFixture = null;
@@ -201,11 +262,15 @@ public class RigService {
      * Checks if a fixture or truss is currently stored in the clipboard.
      */
     public boolean hasCopiedItem() {
-        return copiedFixture != null || copiedTruss != null;
+        return !copiedFixtures.isEmpty() || copiedTruss != null;
     }
 
     public Fixture getCopiedFixture() {
         return copiedFixture;
+    }
+
+    public List<Fixture> getCopiedFixtures() {
+        return Collections.unmodifiableList(copiedFixtures);
     }
 
     public TrussElement getCopiedTruss() {
@@ -225,32 +290,66 @@ public class RigService {
             return false;
         }
 
-        Transform3D targetTransform = getTargetTransform();
-        long newId = idGenerator.get();
+        if (!copiedFixtures.isEmpty()) {
+            Fixture refFixture = copiedFixtures.get(0);
+            Transform3D refTransform = refFixture.transform();
+            Transform3D targetTransform = getTargetTransform();
 
-        if (copiedFixture != null) {
-            int nextChannel = findNextFreeChannel(copiedFixture.universe(), copiedFixture.channelCount());
-            String newName = copiedFixture.name() + " (Copy)";
+            double dx, dy, dz;
+            if (selectedFixtureProperty.get() != null && !Objects.equals(selectedFixtureProperty.get().id(), refFixture.id())) {
+                dx = targetTransform.x() - refTransform.x();
+                dy = targetTransform.y() - refTransform.y();
+                dz = targetTransform.z() - refTransform.z();
+            } else if (selectedTrussProperty.get() != null) {
+                dx = targetTransform.x() - refTransform.x();
+                dy = targetTransform.y() - refTransform.y();
+                dz = targetTransform.z() - refTransform.z();
+            } else {
+                dx = 1.0;
+                dy = 0.0;
+                dz = 0.0;
+            }
 
-            Fixture newFix = new Fixture(
-                    newId,
-                    newName,
-                    copiedFixture.type(),
-                    copiedFixture.universe(),
-                    nextChannel,
-                    copiedFixture.channelCount(),
-                    targetTransform,
-                    copiedFixture.panInvert(),
-                    copiedFixture.tiltInvert(),
-                    copiedFixture.beamAngle(),
-                    copiedFixture.dmxMode()
-            );
+            List<Fixture> pastedFixtures = new ArrayList<>();
+            for (Fixture orig : copiedFixtures) {
+                long newId = idGenerator.get();
+                int nextChannel = findNextFreeChannel(orig.universe(), orig.channelCount());
+                String newName = orig.name() + " (Copy)";
 
-            addFixture(newFix);
-            log.info("Pasted fixture '{}' (ID {}) at {}", newName, newId, targetTransform);
+                Transform3D newTransform = new Transform3D(
+                        orig.transform().x() + dx,
+                        orig.transform().y() + dy,
+                        orig.transform().z() + dz,
+                        orig.transform().yaw(),
+                        orig.transform().pitch(),
+                        orig.transform().roll()
+                );
+
+                Fixture newFix = new Fixture(
+                        newId,
+                        newName,
+                        orig.type(),
+                        orig.universe(),
+                        nextChannel,
+                        orig.channelCount(),
+                        newTransform,
+                        orig.panInvert(),
+                        orig.tiltInvert(),
+                        orig.beamAngle(),
+                        orig.dmxMode()
+                );
+
+                getActiveProject().addFixture(newFix);
+                pastedFixtures.add(newFix);
+            }
+
+            setSelectedFixtures(pastedFixtures);
+            log.info("Pasted {} fixture(s)", pastedFixtures.size());
             return true;
 
         } else if (copiedTruss != null) {
+            long newId = idGenerator.get();
+            Transform3D targetTransform = getTargetTransform();
             TrussElement newTruss = new TrussElement(
                     newId,
                     copiedTruss.type(),

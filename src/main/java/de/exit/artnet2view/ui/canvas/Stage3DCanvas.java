@@ -22,9 +22,12 @@ import javafx.scene.shape.Box;
 import javafx.scene.shape.Cylinder;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -42,8 +45,14 @@ public class Stage3DCanvas extends Pane {
     private final List<Fixture3DNode> fixtureNodes = new ArrayList<>();
     private final byte[][] universeCache = new byte[DmxUniverseBuffer.MAX_UNIVERSES][];
     private Consumer<Fixture> selectionListener;
+    private FixtureSelectionHandler fixtureSelectionHandler;
     private Consumer<TrussElement> trussSelectionListener;
     private Consumer<Fixture> fixtureModifiedListener;
+
+    @FunctionalInterface
+    public interface FixtureSelectionHandler {
+        void onFixtureSelected(Fixture fixture, boolean isMultiSelect);
+    }
 
     public Stage3DCanvas() {
         this.root3D = new Group();
@@ -68,11 +77,15 @@ public class Stage3DCanvas extends Pane {
 
         subScene.setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.PRIMARY && e.isStillSincePress()) {
-                if (selectionListener != null) {
-                    selectionListener.accept(null);
-                }
-                if (trussSelectionListener != null) {
-                    trussSelectionListener.accept(null);
+                if (!e.isControlDown() && !e.isShortcutDown()) {
+                    if (fixtureSelectionHandler != null) {
+                        fixtureSelectionHandler.onFixtureSelected(null, false);
+                    } else if (selectionListener != null) {
+                        selectionListener.accept(null);
+                    }
+                    if (trussSelectionListener != null) {
+                        trussSelectionListener.accept(null);
+                    }
                 }
             }
         });
@@ -178,6 +191,15 @@ public class Stage3DCanvas extends Pane {
 
     public void setSelectionListener(Consumer<Fixture> selectionListener) {
         this.selectionListener = selectionListener;
+        this.fixtureSelectionHandler = (f, multi) -> {
+            if (selectionListener != null) {
+                selectionListener.accept(f);
+            }
+        };
+    }
+
+    public void setFixtureSelectionHandler(FixtureSelectionHandler fixtureSelectionHandler) {
+        this.fixtureSelectionHandler = fixtureSelectionHandler;
     }
 
     public void setFixtureModifiedListener(Consumer<Fixture> fixtureModifiedListener) {
@@ -202,8 +224,11 @@ public class Stage3DCanvas extends Pane {
     public void addFixture(Fixture fixture) {
         Fixture3DNode node = new Fixture3DNode(
                 fixture,
-                f -> {
-                    if (selectionListener != null) {
+                (f, mouseEvent) -> {
+                    boolean isMulti = mouseEvent != null && (mouseEvent.isControlDown() || mouseEvent.isShortcutDown());
+                    if (fixtureSelectionHandler != null) {
+                        fixtureSelectionHandler.onFixtureSelected(f, isMulti);
+                    } else if (selectionListener != null) {
                         selectionListener.accept(f);
                     }
                 },
@@ -235,10 +260,25 @@ public class Stage3DCanvas extends Pane {
     }
 
     public void updateSelection(Fixture selected) {
+        updateSelection(selected != null ? List.of(selected) : List.of());
+    }
+
+    public void updateSelection(Collection<Fixture> selected) {
+        Set<Long> selectedIds = new HashSet<>();
+        Long leadId = null;
+        if (selected != null && !selected.isEmpty()) {
+            for (Fixture f : selected) {
+                if (f != null && f.id() != null) {
+                    selectedIds.add(f.id());
+                    leadId = f.id();
+                }
+            }
+        }
         for (Fixture3DNode node : fixtureNodes) {
-            boolean isSelected = (selected != null && node.getFixture().id() != null
-                    && node.getFixture().id().equals(selected.id()));
-            node.setSelected(isSelected);
+            Long id = node.getFixture().id();
+            boolean isSelected = id != null && selectedIds.contains(id);
+            boolean isLead = id != null && id.equals(leadId);
+            node.setSelected(isSelected, isLead);
         }
     }
 

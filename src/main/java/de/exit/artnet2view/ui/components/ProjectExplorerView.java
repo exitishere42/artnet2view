@@ -7,6 +7,7 @@ import de.exit.artnet2view.core.model.TrussElement;
 import de.exit.artnet2view.service.RigService;
 import de.exit.artnet2view.ui.theme.LucideIcon;
 import javafx.application.Platform;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.*;
@@ -15,9 +16,13 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Hierarchical Project Explorer tree view for ArtNet2View.
@@ -97,26 +102,36 @@ public class ProjectExplorerView extends VBox {
 
         this.treeView = new TreeView<>(rootItem);
         treeView.setShowRoot(false);
+        treeView.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
         treeView.getStyleClass().add("project-explorer-tree");
         VBox.setVgrow(treeView, Priority.ALWAYS);
 
         treeView.setCellFactory(tv -> new ExplorerTreeCell());
 
-        treeView.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> {
-            if (suppressSelectionEvent || newVal == null || newVal.getValue() == null) {
+        treeView.getSelectionModel().getSelectedItems().addListener((ListChangeListener<TreeItem<ExplorerNode>>) c -> {
+            if (suppressSelectionEvent) {
                 return;
             }
-            ExplorerNode node = newVal.getValue();
-            if (node.isFolder()) {
-                return;
+            List<Fixture> selectedFixtures = new ArrayList<>();
+            TrussElement selectedTruss = null;
+
+            for (TreeItem<ExplorerNode> item : treeView.getSelectionModel().getSelectedItems()) {
+                if (item != null && item.getValue() != null && !item.getValue().isFolder()) {
+                    if (item.getValue().getFixture() != null) {
+                        selectedFixtures.add(item.getValue().getFixture());
+                    } else if (item.getValue().getTruss() != null) {
+                        selectedTruss = item.getValue().getTruss();
+                    }
+                }
             }
-            if (node.getFixture() != null) {
-                rigService.setSelectedFixture(node.getFixture());
+
+            if (!selectedFixtures.isEmpty()) {
+                rigService.setSelectedFixtures(selectedFixtures);
                 if (this.onSelectionChanged != null) {
                     this.onSelectionChanged.run();
                 }
-            } else if (node.getTruss() != null) {
-                rigService.setSelectedTruss(node.getTruss());
+            } else if (selectedTruss != null) {
+                rigService.setSelectedTruss(selectedTruss);
                 if (this.onSelectionChanged != null) {
                     this.onSelectionChanged.run();
                 }
@@ -211,28 +226,42 @@ public class ProjectExplorerView extends VBox {
         }
     }
 
-    private void syncActiveSelection() {
-        Fixture selFix = rigService.getSelectedFixture();
-        TrussElement selTruss = rigService.getSelectedTruss();
-
-        if (selFix == null && selTruss == null) {
+    public void syncActiveSelection() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::syncActiveSelection);
             return;
         }
+        suppressSelectionEvent = true;
+        try {
+            treeView.getSelectionModel().clearSelection();
+            List<Fixture> selFixtures = rigService.getSelectedFixtures();
+            TrussElement selTruss = rigService.getSelectedTruss();
 
-        for (TreeItem<ExplorerNode> folder : rootItem.getChildren()) {
-            for (TreeItem<ExplorerNode> item : folder.getChildren()) {
-                ExplorerNode val = item.getValue();
-                if (val != null) {
-                    if (selFix != null && val.getFixture() != null && Objects.equals(val.getFixture().id(), selFix.id())) {
-                        treeView.getSelectionModel().select(item);
-                        return;
-                    }
-                    if (selTruss != null && val.getTruss() != null && Objects.equals(val.getTruss().id(), selTruss.id())) {
-                        treeView.getSelectionModel().select(item);
-                        return;
+            if (selFixtures.isEmpty() && selTruss == null) {
+                return;
+            }
+
+            Set<Long> fixIds = new HashSet<>();
+            for (Fixture f : selFixtures) {
+                if (f != null && f.id() != null) {
+                    fixIds.add(f.id());
+                }
+            }
+
+            for (TreeItem<ExplorerNode> folder : rootItem.getChildren()) {
+                for (TreeItem<ExplorerNode> item : folder.getChildren()) {
+                    ExplorerNode val = item.getValue();
+                    if (val != null) {
+                        if (!fixIds.isEmpty() && val.getFixture() != null && fixIds.contains(val.getFixture().id())) {
+                            treeView.getSelectionModel().select(item);
+                        } else if (selTruss != null && val.getTruss() != null && Objects.equals(val.getTruss().id(), selTruss.id())) {
+                            treeView.getSelectionModel().select(item);
+                        }
                     }
                 }
             }
+        } finally {
+            suppressSelectionEvent = false;
         }
     }
 

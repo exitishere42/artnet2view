@@ -7,6 +7,8 @@ import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.Transform3D;
 import javafx.scene.Group;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.Box;
@@ -14,6 +16,7 @@ import javafx.scene.shape.Cylinder;
 import javafx.scene.shape.Sphere;
 import javafx.scene.transform.Rotate;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -62,10 +65,14 @@ public class Fixture3DNode extends Group {
     private boolean lastLensLit = false;
 
     public Fixture3DNode(Fixture fixture, Consumer<Fixture> onSelect) {
-        this(fixture, onSelect, null);
+        this(fixture, onSelect != null ? (f, ev) -> onSelect.accept(f) : null, null);
     }
 
     public Fixture3DNode(Fixture fixture, Consumer<Fixture> onSelect, Consumer<Fixture> onTransformUpdated) {
+        this(fixture, onSelect != null ? (f, ev) -> onSelect.accept(f) : null, onTransformUpdated);
+    }
+
+    public Fixture3DNode(Fixture fixture, BiConsumer<Fixture, MouseEvent> onSelect, Consumer<Fixture> onTransformUpdated) {
         this.fixture = fixture;
         this.lastPanInvert = fixture.panInvert();
         this.lastTiltInvert = fixture.tiltInvert();
@@ -108,8 +115,10 @@ public class Fixture3DNode extends Group {
 
         if (onSelect != null) {
             setOnMouseClicked(e -> {
-                onSelect.accept(this.fixture);
-                e.consume();
+                if (e.getButton() == MouseButton.PRIMARY && e.isStillSincePress()) {
+                    onSelect.accept(this.fixture, e);
+                    e.consume();
+                }
             });
         }
     }
@@ -184,9 +193,13 @@ public class Fixture3DNode extends Group {
     }
 
     public void setSelected(boolean selected) {
+        setSelected(selected, selected);
+    }
+
+    public void setSelected(boolean selected, boolean showGizmo) {
         selectionRing.setVisible(selected);
-        transformGizmo.setVisible(selected);
-        if (selected) {
+        transformGizmo.setVisible(selected && showGizmo);
+        if (selected && showGizmo) {
             transformGizmo.setTransform(fixture.transform());
         }
     }

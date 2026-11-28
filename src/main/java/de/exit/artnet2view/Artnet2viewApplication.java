@@ -95,9 +95,30 @@ public class Artnet2viewApplication extends Application {
         root.setRight(rightDockView);
 
         // Wire 3D Selection with Service
-        stage3DCanvas.setSelectionListener(rigService::setSelectedFixture);
+        stage3DCanvas.setFixtureSelectionHandler((fixture, isMultiSelect) -> {
+            if (fixture == null) {
+                rigService.clearSelection();
+            } else if (isMultiSelect) {
+                rigService.toggleFixtureSelection(fixture);
+            } else {
+                rigService.setSelectedFixture(fixture);
+            }
+        });
         stage3DCanvas.setTrussSelectionListener(rigService::setSelectedTruss);
-        rigService.selectedFixtureProperty().addListener((obs, oldF, newF) -> stage3DCanvas.updateSelection(newF));
+        rigService.selectedFixturesProperty().addListener((javafx.collections.ListChangeListener<Fixture>) c -> {
+            stage3DCanvas.updateSelection(rigService.getSelectedFixtures());
+            if (rightDockView != null) {
+                rightDockView.syncExplorerSelection();
+            }
+        });
+        rigService.selectedTrussProperty().addListener((obs, oldT, newT) -> {
+            if (newT != null) {
+                stage3DCanvas.updateSelection(java.util.List.of());
+            }
+            if (rightDockView != null) {
+                rightDockView.syncExplorerSelection();
+            }
+        });
 
         // Wire 3D Gizmo Arrow translation directly to rigService & inspector in-place (no UI rebuild)
         stage3DCanvas.setFixtureModifiedListener(modifiedFix -> {
@@ -170,9 +191,16 @@ public class Artnet2viewApplication extends Application {
                 return;
             }
 
-            // Ctrl+C / Cmd+C: Copy selected fixture or truss
+            // Ctrl+A / Cmd+A: Select all fixtures
+            if ((e.isControlDown() || e.isShortcutDown()) && e.getCode() == KeyCode.A) {
+                rigService.setSelectedFixtures(rigService.getActiveProject().getFixtures());
+                e.consume();
+                return;
+            }
+
+            // Ctrl+C / Cmd+C: Copy selected fixture(s) or truss
             if ((e.isControlDown() || e.isShortcutDown()) && e.getCode() == KeyCode.C) {
-                if (rigService.getSelectedFixture() != null || rigService.getSelectedTruss() != null) {
+                if (!rigService.getSelectedFixtures().isEmpty() || rigService.getSelectedTruss() != null) {
                     rigService.copySelection();
                     e.consume();
                 }
@@ -213,7 +241,7 @@ public class Artnet2viewApplication extends Application {
             stage3DCanvas.addFixture(fix);
         }
 
-        stage3DCanvas.updateSelection(rigService.getSelectedFixture());
+        stage3DCanvas.updateSelection(rigService.getSelectedFixtures());
         if (rightDockView != null) {
             rightDockView.rebuildExplorer();
         }
