@@ -49,7 +49,17 @@
 - **Frameworks:** OpenJFX 21 LTS (`javafx-controls`, `javafx-graphics`). JavaFX 3D SubScene für Hardware-beschleunigtes Rendering.
 - **UI-Design:** Modern Studio Dark Theme mit Primärfarbe **Studio Gray** (`#CFD8DC` / `#E0E0E0`).
 - **Icons:** Ausschließlich **Lucide-Icons** (via JavaFX `SVGPath`). Farbige Akzente für Signalwirkung (Grün für Online/Receiving, Amber für Warning, Rot für Blackout/Stop). **Absolutes Emoji-Verbot**.
-- **SemVer 2.0.0:** `MAJOR.MINOR.PATCH`.
+- **Git-Regel:** Nach Abschluss jedes Meilensteins bzw. jeder Phase verbindlich `git commit` und `git push origin main`.
+- **Maven SNAPSHOT- & Continuous-Deployment-Standard (Absolutes Verbot von Versions-Spam):**
+  - **Laufende Entwicklung = SNAPSHOT-Pflicht:** Während der aktiven Entwicklung, bei Bugfixes, Layout-Tweaks und Feature-Arbeiten MUSS die Version in `pom.xml` zwingend auf `-SNAPSHOT` stehen (z. B. `<version>0.6.0-SNAPSHOT</version>`).
+  - **Verbot von Zwischen-Releases:** Agenten dürfen **niemals** eigenmächtig für Zwischenschritte, kleine Bugfixes oder lokale Hardware-Tests eine neue SemVer-Release-Version cutten oder ein formales GitHub-Release erstellen! Stattdessen wird auf `main` committet und gepusht – GitHub Actions aktualisiert automatisch den `snapshot`-Release-Kanal für Test-Geräte.
+  - **Offizielle Releases nur bei Meilenstein-Abschluss:** Ein stabiles Release (z. B. `0.6.0`) wird **ausschließlich** nach expliziter Fertigstellung eines vollständigen Meilensteins oder nach ausdrücklicher Aufforderung durch den Nutzer erstellt.
+  - **Sofortige Snapshot-Fortführung nach Release:** Unmittelbar nach einem offiziellen Release MUSS die `pom.xml` im nächsten Commit sofort auf den nächsten Snapshot-Zyklus gesetzt werden (z. B. von `0.6.0` direkt auf `0.7.0-SNAPSHOT`).
+- **Strikter Semantic Versioning 2.0.0 Standard (SemVer - https://semver.org/lang/de/) für offizielle Releases:**
+  - Schema: `MAJOR.MINOR.PATCH` (z. B. `0.6.0`, `1.0.0`).
+  - **MAJOR:** Erhöhung bei Breaking Changes / inkompatiblen Schnittstellenänderungen (`X.0.0`). Folgeziffern MINOR und PATCH werden zwingend auf 0 gesetzt.
+  - **MINOR:** Erhöhung bei neuen, rückwärtskompatiblen Features / Engines / Modulen (`X.Y.0`). PATCH wird zwingend auf 0 gesetzt.
+  - **PATCH:** Erhöhung bei reinen Bugfixes / Layout-Tweaks / Refactorings (`X.Y.Z`).
 
 ---
 
