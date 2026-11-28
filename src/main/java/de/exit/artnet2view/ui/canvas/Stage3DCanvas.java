@@ -13,6 +13,7 @@ import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -64,6 +65,17 @@ public class Stage3DCanvas extends Pane {
         this.subScene.setCamera(camera);
 
         cameraController.attachListeners(subScene);
+
+        subScene.setOnMouseClicked(e -> {
+            if (e.getButton() == MouseButton.PRIMARY && e.isStillSincePress()) {
+                if (selectionListener != null) {
+                    selectionListener.accept(null);
+                }
+                if (trussSelectionListener != null) {
+                    trussSelectionListener.accept(null);
+                }
+            }
+        });
 
         setupLighting();
         setupStageFloor();

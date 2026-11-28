@@ -1,5 +1,6 @@
 package de.exit.artnet2view.ui.dialog;
 
+import de.exit.artnet2view.core.model.UpdateChannel;
 import de.exit.artnet2view.service.UpdateService;
 import de.exit.artnet2view.ui.components.MarkdownView;
 import de.exit.artnet2view.ui.theme.LucideIcon;
@@ -17,17 +18,26 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
+import java.awt.Desktop;
+import java.net.URI;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.function.Consumer;
 
 /**
- * In-App Modal Dialog for checking and applying software updates.
- * Styled identically to JDMX's AboutUpdateDialog.
+ * In-App Modal Dialog für das Prüfen und Einspielen von Software-Updates.
+ * Exakt nach dem Design und Aufbau von JDMX mit Release- und Snapshot-Kanalwahl.
  */
 public class AboutUpdateDialog extends VBox {
 
     private final Runnable closeCallback;
 
+    private UpdateChannel currentChannel;
     private Label lblTitle;
+    private Label lblChannel;
+    private Button btnChannelRelease;
+    private Button btnChannelSnapshot;
     private Label lblCurTitle;
     private Label lblLatTitle;
     private Label lblCurrentVersion;
@@ -47,12 +57,13 @@ public class AboutUpdateDialog extends VBox {
     private boolean isError = false;
 
     /**
-     * Constructs the update dialog card and immediately initiates an async GitHub release check.
+     * Erstellt den Update-Dialog und startet sofort eine asynchrone Prüfung gegen GitHub.
      *
-     * @param closeCallback callback invoked when the user closes the dialog
+     * @param closeCallback Callback beim Schließen des Overlays
      */
     public AboutUpdateDialog(Runnable closeCallback) {
         this.closeCallback = closeCallback != null ? closeCallback : () -> {};
+        this.currentChannel = UpdateService.isSnapshot() ? UpdateChannel.SNAPSHOT : UpdateChannel.RELEASE;
 
         getStyleClass().add("settings-dialog-card");
         setMinWidth(520);
@@ -67,10 +78,10 @@ public class AboutUpdateDialog extends VBox {
     }
 
     /**
-     * Helper displaying the dialog inside an overlay host.
+     * Öffnet den Dialog als modales Overlay.
      *
-     * @param showOverlay callback to mount and fade in a dialog node
-     * @param hideOverlay callback to hide and unmount the active dialog node
+     * @param showOverlay Callback zur Einblendung des Dialogs
+     * @param hideOverlay Callback zum Schließen des Overlays
      */
     public static void show(Consumer<Node> showOverlay, Runnable hideOverlay) {
         if (showOverlay != null) {
@@ -83,16 +94,19 @@ public class AboutUpdateDialog extends VBox {
         // 1. Header (Icon, Titel, roter Schließen-Button)
         HBox header = buildHeader();
 
-        // 2. Versions-Kachel (Installiert vs. Neueste Version)
+        // 2. Kanal-Umschalter (Release vs. Snapshot)
+        HBox channelCard = buildChannelCard();
+
+        // 3. Versions-Kachel (Installiert vs. Neueste Version)
         HBox versionCard = buildVersionCard();
 
-        // 3. Status & Update-Bereich
+        // 4. Status & Update-Bereich
         VBox statusCard = buildStatusCard();
 
-        // 4. Footer (GitHub Link & Schließen)
+        // 5. Footer (GitHub Link & Schließen)
         HBox footer = buildFooter();
 
-        getChildren().addAll(header, versionCard, statusCard, footer);
+        getChildren().addAll(header, channelCard, versionCard, statusCard, footer);
     }
 
     private HBox buildHeader() {
@@ -117,6 +131,59 @@ public class AboutUpdateDialog extends VBox {
         return header;
     }
 
+    private HBox buildChannelCard() {
+        HBox channelCard = new HBox(12);
+        channelCard.setAlignment(Pos.CENTER_LEFT);
+        channelCard.setPadding(new Insets(10, 16, 10, 16));
+        channelCard.setStyle("-fx-background-color: #18181B; -fx-border-color: #27272A; -fx-border-width: 1px; -fx-background-radius: 4px; -fx-border-radius: 4px;");
+
+        this.lblChannel = new Label("UPDATE-KANAL");
+        lblChannel.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox toggleGroup = new HBox(0);
+        toggleGroup.setAlignment(Pos.CENTER_RIGHT);
+
+        this.btnChannelRelease = new Button("Release");
+        this.btnChannelSnapshot = new Button("Snapshot");
+
+        btnChannelRelease.setOnAction(e -> selectChannel(UpdateChannel.RELEASE));
+        btnChannelSnapshot.setOnAction(e -> selectChannel(UpdateChannel.SNAPSHOT));
+
+        toggleGroup.getChildren().addAll(btnChannelRelease, btnChannelSnapshot);
+        updateChannelToggleStyles();
+
+        channelCard.getChildren().addAll(lblChannel, spacer, toggleGroup);
+        return channelCard;
+    }
+
+    private void updateChannelToggleStyles() {
+        String activeLeft = "-fx-background-color: #38BDF8; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-font-size: 11px; -fx-background-radius: 4px 0 0 4px; -fx-border-color: #38BDF8; -fx-border-radius: 4px 0 0 4px; -fx-padding: 5 14; -fx-cursor: hand;";
+        String inactiveLeft = "-fx-background-color: #27272A; -fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-background-radius: 4px 0 0 4px; -fx-border-color: #3F3F46; -fx-border-radius: 4px 0 0 4px; -fx-padding: 5 14; -fx-cursor: hand;";
+
+        String activeRight = "-fx-background-color: #38BDF8; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-font-size: 11px; -fx-background-radius: 0 4px 4px 0; -fx-border-color: #38BDF8; -fx-border-radius: 0 4px 4px 0; -fx-padding: 5 14; -fx-cursor: hand;";
+        String inactiveRight = "-fx-background-color: #27272A; -fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-background-radius: 0 4px 4px 0; -fx-border-color: #3F3F46; -fx-border-radius: 0 4px 4px 0; -fx-padding: 5 14; -fx-cursor: hand;";
+
+        if (currentChannel == UpdateChannel.RELEASE) {
+            btnChannelRelease.setStyle(activeLeft);
+            btnChannelSnapshot.setStyle(inactiveRight);
+        } else {
+            btnChannelRelease.setStyle(inactiveLeft);
+            btnChannelSnapshot.setStyle(activeRight);
+        }
+    }
+
+    private void selectChannel(UpdateChannel newChannel) {
+        if (newChannel == null || newChannel == this.currentChannel) {
+            return;
+        }
+        this.currentChannel = newChannel;
+        updateChannelToggleStyles();
+        checkForUpdates();
+    }
+
     private HBox buildVersionCard() {
         HBox versionCard = new HBox(16);
         versionCard.setAlignment(Pos.CENTER_LEFT);
@@ -137,7 +204,7 @@ public class AboutUpdateDialog extends VBox {
         // Neueste Version auf GitHub
         VBox latBox = new VBox(2);
         latBox.setAlignment(Pos.CENTER_RIGHT);
-        this.lblLatTitle = new Label("NEUESTE VERSION");
+        this.lblLatTitle = new Label(currentChannel == UpdateChannel.SNAPSHOT ? "NEUESTER SNAPSHOT" : "NEUESTE VERSION");
         lblLatTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
         this.lblLatestVersion = new Label("Prüfe...");
         lblLatestVersion.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 14px; -fx-font-weight: bold;");
@@ -162,11 +229,11 @@ public class AboutUpdateDialog extends VBox {
         spinner.setPrefSize(16, 16);
         spinner.setStyle("-fx-progress-color: #38BDF8;");
 
-        this.lblStatus = new Label("Suche nach Updates auf GitHub...");
+        this.lblStatus = new Label("Prüfe auf Updates...");
         lblStatus.setStyle("-fx-text-fill: #F3F4F6; -fx-font-size: 12px;");
         statusRow.getChildren().addAll(spinner, lblStatus);
 
-        // Changelog / Release Notes als native formatierte MarkdownView
+        // Changelog / Release Notes als native MarkdownView
         this.markdownChangelog = new MarkdownView();
         markdownChangelog.setMaxHeight(200);
         markdownChangelog.setPrefHeight(180);
@@ -185,7 +252,7 @@ public class AboutUpdateDialog extends VBox {
         lblProgressDetail.setVisible(false);
         lblProgressDetail.setManaged(false);
 
-        // Aktionsbuttons (innenliegend rechtsbündig)
+        // Aktionsbuttons
         this.actionButtonBox = new HBox(8);
         actionButtonBox.setAlignment(Pos.CENTER_RIGHT);
 
@@ -200,12 +267,7 @@ public class AboutUpdateDialog extends VBox {
         Button btnGithub = new Button("GitHub");
         btnGithub.getStyleClass().add("patch-cancel-btn");
         btnGithub.setGraphic(LucideIcon.create(LucideIcon.EXTERNAL_LINK, 13, "#9CA3AF"));
-        btnGithub.setOnAction(e -> {
-            String targetUrl = lastRelease != null && lastRelease.htmlUrl() != null
-                    ? lastRelease.htmlUrl()
-                    : UpdateService.REPO_URL + "/releases";
-            UpdateService.openWebpage(targetUrl);
-        });
+        btnGithub.setOnAction(e -> openUrl(UpdateService.REPO_URL));
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -218,18 +280,15 @@ public class AboutUpdateDialog extends VBox {
         return footer;
     }
 
-    /**
-     * Startet die asynchrone Prüfung gegen die GitHub Releases API.
-     */
     public void checkForUpdates() {
         this.isChecking = true;
         this.isError = false;
         spinner.setVisible(true);
         spinner.setManaged(true);
-        lblStatus.setText("Suche nach Updates auf GitHub...");
+        lblStatus.setText("Prüfe auf Updates...");
         lblStatus.setStyle("-fx-text-fill: #F3F4F6; -fx-font-size: 12px;");
         lblLatestVersion.setText("Prüfe...");
-        lblLatestVersion.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 14px; -fx-font-weight: bold;");
+        lblLatTitle.setText(currentChannel == UpdateChannel.SNAPSHOT ? "NEUESTER SNAPSHOT" : "NEUESTE VERSION");
         markdownChangelog.setVisible(false);
         markdownChangelog.setManaged(false);
         progressBar.setVisible(false);
@@ -238,7 +297,7 @@ public class AboutUpdateDialog extends VBox {
         lblProgressDetail.setManaged(false);
         actionButtonBox.getChildren().clear();
 
-        UpdateService.checkLatestRelease()
+        UpdateService.checkLatestRelease(currentChannel)
                 .thenAccept(release -> Platform.runLater(() -> applyReleaseResult(release)))
                 .exceptionally(ex -> {
                     Platform.runLater(() -> applyErrorResult(ex.getMessage()));
@@ -253,11 +312,23 @@ public class AboutUpdateDialog extends VBox {
         spinner.setVisible(false);
         spinner.setManaged(false);
 
-        String displayTag = release.tagName().startsWith("v") ? release.tagName() : "v" + release.tagName();
-        lblLatestVersion.setText(displayTag);
+        if (release.channel() == UpdateChannel.SNAPSHOT) {
+            String ts = formatTimestamp(release.publishedAt());
+            lblLatestVersion.setText("Snapshot" + (ts.isEmpty() ? "" : " (" + ts + ")"));
+            lblLatTitle.setText("NEUESTER SNAPSHOT");
+        } else {
+            lblLatestVersion.setText(release.tagName());
+            lblLatTitle.setText("NEUESTE VERSION");
+        }
 
         if (release.isNewer()) {
-            lblStatus.setText("Neue Version verfügbar: " + displayTag);
+            if (release.channel() == UpdateChannel.RELEASE && UpdateService.isSnapshot()) {
+                lblStatus.setText("Auf stabiles Release wechseln: " + release.tagName());
+            } else if (release.channel() == UpdateChannel.SNAPSHOT && !UpdateService.isSnapshot()) {
+                lblStatus.setText("Auf Snapshot-Kanal wechseln");
+            } else {
+                lblStatus.setText("Neue Version verfügbar: " + release.tagName());
+            }
             lblStatus.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 12px; -fx-font-weight: bold;");
 
             if (release.body() != null && !release.body().isBlank()) {
@@ -266,7 +337,15 @@ public class AboutUpdateDialog extends VBox {
                 markdownChangelog.setManaged(true);
             }
 
-            this.btnUpdate = new Button("Jetzt aktualisieren");
+            String btnText;
+            if (release.channel() == UpdateChannel.RELEASE && UpdateService.isSnapshot()) {
+                btnText = "Auf Release wechseln";
+            } else if (release.channel() == UpdateChannel.SNAPSHOT && !UpdateService.isSnapshot()) {
+                btnText = "Auf Snapshot wechseln";
+            } else {
+                btnText = "Jetzt aktualisieren";
+            }
+            this.btnUpdate = new Button(btnText);
             btnUpdate.setStyle("-fx-background-color: #38BDF8; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-background-radius: 4px; -fx-padding: 6 12; -fx-cursor: hand;");
             btnUpdate.setGraphic(LucideIcon.create(LucideIcon.DOWNLOAD, 14, "#0F172A"));
 
@@ -317,8 +396,7 @@ public class AboutUpdateDialog extends VBox {
         spinner.setVisible(false);
         spinner.setManaged(false);
         lblLatestVersion.setText("Fehler");
-        lblLatestVersion.setStyle("-fx-text-fill: #EF4444; -fx-font-size: 14px; -fx-font-weight: bold;");
-        lblStatus.setText("Update-Prüfung fehlgeschlagen: " + errorMessage);
+        lblStatus.setText("Update-Prüfung fehlgeschlagen. Keine Verbindung zu GitHub.");
         lblStatus.setStyle("-fx-text-fill: #EF4444; -fx-font-size: 12px;");
 
         this.btnRetry = new Button("Erneut prüfen");
@@ -329,30 +407,53 @@ public class AboutUpdateDialog extends VBox {
         actionButtonBox.getChildren().setAll(btnRetry);
     }
 
-    private void close() {
-        if (closeCallback != null) {
-            closeCallback.run();
+    private String formatTimestamp(String iso) {
+        if (iso == null || iso.isBlank()) return "";
+        try {
+            Instant instant = Instant.parse(iso);
+            DateTimeFormatter dtf = DateTimeFormatter
+                    .ofPattern("dd.MM.yyyy HH:mm")
+                    .withZone(ZoneId.systemDefault());
+            return dtf.format(instant);
+        } catch (Exception e) {
+            return "";
         }
     }
 
-    public Node getView() {
-        return this;
+    private void openUrl(String url) {
+        try {
+            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                Desktop.getDesktop().browse(new URI(url));
+            } else {
+                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+            }
+        } catch (Exception ex) {
+            // Ignored
+        }
+    }
+
+    private void close() {
+        closeCallback.run();
+    }
+
+    public UpdateChannel getCurrentChannel() {
+        return currentChannel;
+    }
+
+    public Button getBtnChannelRelease() {
+        return btnChannelRelease;
+    }
+
+    public Button getBtnChannelSnapshot() {
+        return btnChannelSnapshot;
     }
 
     public Label getLblCurrentVersion() {
         return lblCurrentVersion;
     }
 
-    public Label getLblCurTitle() {
-        return lblCurTitle;
-    }
-
     public Label getLblLatestVersion() {
         return lblLatestVersion;
-    }
-
-    public Label getLblLatTitle() {
-        return lblLatTitle;
     }
 
     public Label getLblStatus() {
@@ -361,9 +462,5 @@ public class AboutUpdateDialog extends VBox {
 
     public Button getBtnClose() {
         return btnClose;
-    }
-
-    public MarkdownView getMarkdownChangelog() {
-        return markdownChangelog;
     }
 }

@@ -3,6 +3,7 @@ package de.exit.artnet2view.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.exit.artnet2view.Main;
+import de.exit.artnet2view.core.model.UpdateChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,22 +17,69 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
- * Automatic GitHub Release Update Service for artnet2view.
- * Asynchronously fetches latest release metadata from GitHub and performs seamless
- * cross-platform self-updates (Windows Fat-JAR via update-runner.bat & Linux AppImage/JAR).
+ * Automatischer GitHub Release- & Snapshot-Update-Service für artnet2view.
+ * Asynchrones Abrufen von GitHub-Metadaten für Release- und Snapshot-Kanäle
+ * und nahtlose plattformübergreifende In-App-Updates (Windows & Linux).
  */
 public class UpdateService {
 
     private static final Logger log = LoggerFactory.getLogger(UpdateService.class);
 
-    public static final String CURRENT_VERSION = "0.5.2";
+    public static final String FALLBACK_VERSION = "0.6.0-SNAPSHOT";
+    public static final String CURRENT_VERSION = resolveCurrentVersion();
+    public static final String BUILD_TIMESTAMP = resolveBuildTimestamp();
+
     public static final String GITHUB_REPO = "exitishere42/artnet2view";
     public static final String API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
+    public static final String SNAPSHOT_TAG = "snapshot";
+    public static final String SNAPSHOT_API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/tags/" + SNAPSHOT_TAG;
     public static final String REPO_URL = "https://github.com/" + GITHUB_REPO;
+
+    private static String resolveBuildTimestamp() {
+        try (InputStream is = UpdateService.class.getResourceAsStream("/de/exit/artnet2view/version.properties")) {
+            if (is != null) {
+                Properties props = new Properties();
+                props.load(is);
+                String ts = props.getProperty("build.timestamp");
+                if (ts != null && !ts.isBlank() && !ts.startsWith("${")) {
+                    return ts.trim();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return "";
+    }
+
+    public static boolean isSnapshot() {
+        return CURRENT_VERSION != null && CURRENT_VERSION.toUpperCase().contains("SNAPSHOT");
+    }
+
+    private static String resolveCurrentVersion() {
+        try (InputStream is = UpdateService.class.getResourceAsStream("/de/exit/artnet2view/version.properties")) {
+            if (is != null) {
+                Properties props = new Properties();
+                props.load(is);
+                String ver = props.getProperty("version");
+                if (ver != null && !ver.isBlank() && !ver.startsWith("${")) {
+                    return ver.trim();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        Package pkg = UpdateService.class.getPackage();
+        if (pkg != null && pkg.getImplementationVersion() != null && !pkg.getImplementationVersion().isBlank()) {
+            return pkg.getImplementationVersion().trim();
+        }
+
+        return FALLBACK_VERSION;
+    }
 
     public record ReleaseInfo(
             String tagName,
@@ -44,10 +92,26 @@ public class UpdateService {
             long jarSize,
             String appImageDownloadUrl,
             String appImageFileName,
-            long appImageSize
-    ) {}
+            long appImageSize,
+            String publishedAt,
+            UpdateChannel channel
+    ) {
+        public ReleaseInfo(String tagName, String name, String body, String htmlUrl, boolean isNewer,
+                           String jarDownloadUrl, String jarFileName, long jarSize,
+                           String appImageDownloadUrl, String appImageFileName, long appImageSize) {
+            this(tagName, name, body, htmlUrl, isNewer, jarDownloadUrl, jarFileName, jarSize,
+                    appImageDownloadUrl, appImageFileName, appImageSize, "", UpdateChannel.RELEASE);
+        }
+    }
 
     public static CompletableFuture<ReleaseInfo> checkLatestRelease() {
+        return checkLatestRelease(isSnapshot() ? UpdateChannel.SNAPSHOT : UpdateChannel.RELEASE);
+    }
+
+    public static CompletableFuture<ReleaseInfo> checkLatestRelease(UpdateChannel channel) {
+        final UpdateChannel targetChannel = channel != null ? channel : UpdateChannel.RELEASE;
+        final String endpoint = targetChannel == UpdateChannel.SNAPSHOT ? SNAPSHOT_API_URL : API_URL;
+
         return CompletableFuture.supplyAsync(() -> {
             try {
                 HttpClient client = HttpClient.newBuilder()
@@ -56,7 +120,7 @@ public class UpdateService {
                         .build();
 
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(API_URL))
+                        .uri(URI.create(endpoint))
                         .timeout(Duration.ofSeconds(10))
                         .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
                         .header("Accept", "application/vnd.github.v3+json")
@@ -65,18 +129,22 @@ public class UpdateService {
 
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
                 if (response.statusCode() != 200) {
-                    throw new IllegalStateException("GitHub API Fehler: HTTP " + response.statusCode());
+                    throw new IllegalStateException("GitHub API Fehler (" + targetChannel + "): HTTP " + response.statusCode());
                 }
 
-                return parseReleaseJson(response.body(), CURRENT_VERSION);
+                return parseReleaseJson(response.body(), CURRENT_VERSION, targetChannel);
             } catch (Exception e) {
-                log.warn("Could not fetch GitHub releases: {}", e.getMessage());
+                log.warn("Konnte GitHub Releases für Kanal {} nicht abrufen: {}", targetChannel, e.getMessage());
                 throw new RuntimeException(e);
             }
         });
     }
 
     public static ReleaseInfo parseReleaseJson(String jsonBody, String currentVersion) throws Exception {
+        return parseReleaseJson(jsonBody, currentVersion, UpdateChannel.RELEASE);
+    }
+
+    public static ReleaseInfo parseReleaseJson(String jsonBody, String currentVersion, UpdateChannel targetChannel) throws Exception {
         ObjectMapper mapper = new ObjectMapper();
         JsonNode root = mapper.readTree(jsonBody);
 
@@ -84,6 +152,7 @@ public class UpdateService {
         String name = root.path("name").asText(tagName);
         String body = root.path("body").asText("");
         String htmlUrl = root.path("html_url").asText(REPO_URL);
+        String publishedAt = root.path("published_at").asText("");
 
         String jarUrl = null;
         String jarName = null;
@@ -112,8 +181,56 @@ public class UpdateService {
             }
         }
 
-        boolean isNewer = isVersionNewer(tagName, currentVersion);
-        return new ReleaseInfo(tagName, name, body, htmlUrl, isNewer, jarUrl, jarName, jarSize, appImageUrl, appImageName, appImageSize);
+        boolean isNewer;
+        if (targetChannel == UpdateChannel.SNAPSHOT) {
+            isNewer = isSnapshotNewer(publishedAt, BUILD_TIMESTAMP, currentVersion);
+        } else {
+            isNewer = isReleaseNewer(tagName, currentVersion);
+        }
+
+        return new ReleaseInfo(
+                tagName,
+                name,
+                body,
+                htmlUrl,
+                isNewer,
+                jarUrl,
+                jarName,
+                jarSize,
+                appImageUrl,
+                appImageName,
+                appImageSize,
+                publishedAt,
+                targetChannel
+        );
+    }
+
+    public static boolean isSnapshotNewer(String publishedAt, String localTimestamp, String currentVersion) {
+        if (currentVersion != null && !currentVersion.toUpperCase().contains("SNAPSHOT")) {
+            return true;
+        }
+
+        if (publishedAt == null || publishedAt.isBlank() || localTimestamp == null || localTimestamp.isBlank()) {
+            return false;
+        }
+
+        try {
+            Instant remoteTime = Instant.parse(publishedAt);
+            Instant localTime = Instant.parse(localTimestamp);
+            return remoteTime.isAfter(localTime);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public static boolean isReleaseNewer(String latestTag, String currentVersion) {
+        if (latestTag == null || currentVersion == null) {
+            return false;
+        }
+        if (currentVersion.toUpperCase().contains("SNAPSHOT")) {
+            return true;
+        }
+        return isVersionNewer(latestTag, currentVersion);
     }
 
     public static boolean isVersionNewer(String latestTag, String currentVersion) {
@@ -148,6 +265,21 @@ public class UpdateService {
             return digits.isEmpty() ? 0 : Integer.parseInt(digits);
         } catch (Exception e) {
             return 0;
+        }
+    }
+
+    public static void openWebpage(String url) {
+        if (url == null || url.isBlank()) {
+            return;
+        }
+        try {
+            if (java.awt.Desktop.isDesktopSupported() && java.awt.Desktop.getDesktop().isSupported(java.awt.Desktop.Action.BROWSE)) {
+                java.awt.Desktop.getDesktop().browse(new URI(url));
+            } else {
+                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+            }
+        } catch (Exception e) {
+            log.warn("Could not open webpage: {}", url, e);
         }
     }
 
@@ -301,37 +433,14 @@ public class UpdateService {
                     if (totalBytes > 0) {
                         double progress = (double) bytesReadTotal / totalBytes;
                         progressCallback.accept(progress);
-                        double mbRead = bytesReadTotal / (1024.0 * 1024.0);
-                        double mbTotal = totalBytes / (1024.0 * 1024.0);
-                        statusCallback.accept(String.format("Lade Update herunter... (%.1f / %.1f MB - %.0f%%)", mbRead, mbTotal, progress * 100));
+                        long currentMb = bytesReadTotal / (1024 * 1024);
+                        long totalMb = totalBytes / (1024 * 1024);
+                        statusCallback.accept(String.format("Lade herunter: %d MB / %d MB (%.0f%%)", currentMb, totalMb, progress * 100));
                     } else {
-                        progressCallback.accept(-1.0);
-                        double mbRead = bytesReadTotal / (1024.0 * 1024.0);
-                        statusCallback.accept(String.format("Lade Update herunter... (%.1f MB)", mbRead));
+                        statusCallback.accept(String.format("Lade herunter: %d MB", bytesReadTotal / (1024 * 1024)));
                     }
                 }
             }
-        }
-    }
-
-    /**
-     * Cross-platform safe browser launcher without java.awt.Desktop.
-     */
-    public static void openWebpage(String url) {
-        if (url == null || url.isBlank()) {
-            return;
-        }
-        String os = System.getProperty("os.name").toLowerCase();
-        try {
-            if (os.contains("win")) {
-                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
-            } else if (os.contains("mac")) {
-                new ProcessBuilder("open", url).start();
-            } else {
-                new ProcessBuilder("xdg-open", url).start();
-            }
-        } catch (Exception ex) {
-            log.warn("Could not open browser for URL {}: {}", url, ex.getMessage());
         }
     }
 }

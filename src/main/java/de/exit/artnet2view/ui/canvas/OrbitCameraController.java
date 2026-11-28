@@ -10,9 +10,17 @@ import javafx.scene.transform.Rotate;
 import javafx.scene.transform.Translate;
 
 /**
- * Touchpad-optimized 3D Orbit Camera Controller.
- * Fully supports laptop touchpad gestures: 2-finger smooth scrolling, pinch-to-zoom,
- * single-finger orbiting, and multi-modifier panning (Shift / Ctrl / Alt / Right Click).
+ * 3D Orbit Camera Controller mit intuitiver CAD-Navigation nach SolidCraft-Vorbild.
+ * <p>
+ * Steuerung:
+ * <ul>
+ *   <li><b>Linksklick (LMB):</b> Reine Selektion &amp; 3D-Gizmo Interaktion (keine Kamerabewegung)</li>
+ *   <li><b>Rechtsklick + Ziehen (RMB Drag):</b> Orbit / Drehen (Yaw um Y-Achse, Pitch um X-Achse)</li>
+ *   <li><b>Mittlere Maustaste + Ziehen (MMB Drag):</b> Pan / Verschieben der Ansicht</li>
+ *   <li><b>Mausrad / Touchpad-Pinch:</b> Stufenloser Zoom in / out</li>
+ *   <li><b>Laptop/Touchpad Modifikatoren:</b> Shift+LMB = Pan, Alt/Ctrl+LMB = Orbit</li>
+ * </ul>
+ * </p>
  */
 public class OrbitCameraController {
 
@@ -44,7 +52,9 @@ public class OrbitCameraController {
     }
 
     /**
-     * Attaches mouse, touchpad scroll, and pinch-to-zoom gesture handlers to the canvas.
+     * Registriert die Maus-, Touchpad-Scroll- und Zoom-Listener am Ziel-Knoten (SubScene).
+     *
+     * @param target Ziel-Knoten der SubScene
      */
     public void attachListeners(Node target) {
         target.setOnMousePressed(this::handleMousePressed);
@@ -53,59 +63,61 @@ public class OrbitCameraController {
         target.setOnZoom(this::handleZoom);
     }
 
-    private void handleMousePressed(MouseEvent e) {
+    public void handleMousePressed(MouseEvent e) {
         mouseAnchorX = e.getSceneX();
         mouseAnchorY = e.getSceneY();
     }
 
-    private void handleMouseDragged(MouseEvent e) {
+    public void handleMouseDragged(MouseEvent e) {
         double deltaX = e.getSceneX() - mouseAnchorX;
         double deltaY = e.getSceneY() - mouseAnchorY;
         mouseAnchorX = e.getSceneX();
         mouseAnchorY = e.getSceneY();
 
-        boolean isPan = forcePanMode ||
-                e.getButton() == MouseButton.SECONDARY ||
-                e.getButton() == MouseButton.MIDDLE ||
-                e.isShiftDown() ||
-                e.isControlDown() ||
-                e.isAltDown();
+        boolean isOrbit = e.getButton() == MouseButton.SECONDARY
+                || (e.isAltDown() && e.getButton() == MouseButton.PRIMARY)
+                || (e.isControlDown() && e.getButton() == MouseButton.PRIMARY);
 
-        if (isPan) {
-            // Touchpad Pan: smooth translation proportional to camera distance
-            double currentDist = Math.abs(cameraDistance.getZ());
-            double panSpeed = 0.015 * (currentDist / 15.0);
-            pivotTranslate.setX(pivotTranslate.getX() - (deltaX * panSpeed));
-            pivotTranslate.setY(pivotTranslate.getY() - (deltaY * panSpeed));
-        } else {
-            // Touchpad Orbit: smooth rotation
+        boolean isPan = forcePanMode
+                || e.getButton() == MouseButton.MIDDLE
+                || (e.isShiftDown() && e.getButton() == MouseButton.PRIMARY);
+
+        if (isOrbit) {
+            // SolidCraft Orbit: RMB Drag dreht frei um Zentrum
             double orbitSpeed = 0.35;
             rotateY.setAngle(rotateY.getAngle() + deltaX * orbitSpeed);
             double newPitch = rotateX.getAngle() - deltaY * orbitSpeed;
             if (newPitch > -89.0 && newPitch < 89.0) {
                 rotateX.setAngle(newPitch);
             }
+        } else if (isPan) {
+            // SolidCraft Pan: MMB Drag verschiebt den Bildausschnitt
+            double currentDist = Math.abs(cameraDistance.getZ());
+            double panSpeed = 0.015 * (currentDist / 15.0);
+            pivotTranslate.setX(pivotTranslate.getX() - (deltaX * panSpeed));
+            pivotTranslate.setY(pivotTranslate.getY() - (deltaY * panSpeed));
         }
+        // Linksklick ohne Modifikator tut bewusst nichts (reine Selektion)
     }
 
     /**
-     * Damped, linear touchpad 2-finger scroll zoom preventing wild jumping.
+     * Gedämpfter Zoom via Scrollrad oder 2-Finger-Geste.
      */
-    private void handleScroll(ScrollEvent e) {
+    public void handleScroll(ScrollEvent e) {
         double delta = e.getDeltaY();
         if (Math.abs(delta) > 0.001) {
             double currentDist = Math.abs(cameraDistance.getZ());
             double zoomFactor = 0.025 * (currentDist / 15.0);
             double newZ = cameraDistance.getZ() + (delta * zoomFactor);
-            // Clamp distance between 1m and 150m
+            // Begrenzung zwischen 1m und 150m
             cameraDistance.setZ(Math.max(-150.0, Math.min(-1.0, newZ)));
         }
     }
 
     /**
-     * Native touchpad Pinch-to-Zoom gesture.
+     * Natives Touchpad Pinch-to-Zoom.
      */
-    private void handleZoom(ZoomEvent e) {
+    public void handleZoom(ZoomEvent e) {
         double factor = e.getZoomFactor();
         if (factor > 0.0) {
             double newZ = cameraDistance.getZ() / factor;
@@ -167,5 +179,25 @@ public class OrbitCameraController {
 
     public PerspectiveCamera getCamera() {
         return camera;
+    }
+
+    public double getYaw() {
+        return rotateY.getAngle();
+    }
+
+    public double getPitch() {
+        return rotateX.getAngle();
+    }
+
+    public double getPivotX() {
+        return pivotTranslate.getX();
+    }
+
+    public double getPivotY() {
+        return pivotTranslate.getY();
+    }
+
+    public double getDistance() {
+        return Math.abs(cameraDistance.getZ());
     }
 }
