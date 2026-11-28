@@ -1,5 +1,6 @@
 @echo off
 setlocal
+cd /d "%~dp0"
 echo [*] Erstelle Fat-JAR...
 call mvn clean package -DskipTests
 if errorlevel 1 exit /b 1
