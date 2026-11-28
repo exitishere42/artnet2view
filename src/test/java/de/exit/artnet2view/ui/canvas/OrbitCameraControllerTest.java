@@ -113,19 +113,20 @@ class OrbitCameraControllerTest {
     }
 
     @Test
-    @DisplayName("Clean LMB Drag without modifiers does NOT move or rotate camera (SolidCraft selection only)")
-    void testLmbDragDoesNotMoveCamera() {
+    @DisplayName("LMB Drag ohne Modifier dreht die Kamera (Orbit wie RMB)")
+    void testLmbDragOrbits() {
         PerspectiveCamera camera = new PerspectiveCamera(true);
         OrbitCameraController controller = new OrbitCameraController(camera);
 
         controller.handleMousePressed(createMouseEvent(MouseEvent.MOUSE_PRESSED, 100, 100, MouseButton.PRIMARY, false, false, false));
-        controller.handleMouseDragged(createMouseEvent(MouseEvent.MOUSE_DRAGGED, 200, 200, MouseButton.PRIMARY, false, false, false));
+        controller.handleMouseDragged(createMouseEvent(MouseEvent.MOUSE_DRAGGED, 120, 90, MouseButton.PRIMARY, false, false, false));
 
-        assertThat(controller.getYaw()).isEqualTo(0.0);
-        assertThat(controller.getPitch()).isEqualTo(-25.0);
+        // deltaX = +20, deltaY = -10 → Yaw steigt, Pitch steigt (wie RMB)
+        assertThat(controller.getYaw()).isGreaterThan(0.0);
+        assertThat(controller.getPitch()).isGreaterThan(-25.0);
+        // Pan-Achsen unberührt
         assertThat(controller.getPivotX()).isEqualTo(0.0);
         assertThat(controller.getPivotY()).isEqualTo(0.0);
-        assertThat(controller.getDistance()).isEqualTo(15.0);
     }
 
     @Test

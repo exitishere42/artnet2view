@@ -15,7 +15,7 @@ import javafx.scene.transform.Translate;
  * <p>
  * Steuerung:
  * <ul>
- *   <li><b>Linksklick (LMB):</b> Reine Selektion &amp; 3D-Gizmo Interaktion (keine Kamerabewegung)</li>
+ *   <li><b>Linksklick + Ziehen (LMB Drag):</b> Orbit / Drehen (Yaw um Y-Achse, Pitch um X-Achse)</li>
  *   <li><b>Rechtsklick + Ziehen (RMB Drag):</b> Orbit / Drehen (Yaw um Y-Achse, Pitch um X-Achse)</li>
  *   <li><b>Mittlere Maustaste + Ziehen (MMB Drag):</b> Pan / Verschieben der Ansicht</li>
  *   <li><b>Mausrad / Touchpad-Pinch:</b> Stufenloser Zoom in / out</li>
@@ -75,7 +75,10 @@ public class OrbitCameraController {
         mouseAnchorX = e.getSceneX();
         mouseAnchorY = e.getSceneY();
 
+        // LMB Drag (ohne Modifier): Orbit wie RMB Drag
+        // LMB + Shift: Pan | LMB + Alt/Ctrl: Orbit (Touchpad-Fallback)
         boolean isOrbit = e.getButton() == MouseButton.SECONDARY
+                || (e.getButton() == MouseButton.PRIMARY && !e.isShiftDown() && !e.isAltDown() && !e.isControlDown())
                 || (e.isAltDown() && e.getButton() == MouseButton.PRIMARY)
                 || (e.isControlDown() && e.getButton() == MouseButton.PRIMARY);
 

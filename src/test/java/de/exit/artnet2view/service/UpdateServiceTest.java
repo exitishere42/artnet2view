@@ -43,11 +43,26 @@ class UpdateServiceTest {
     }
 
     @Test
-    @DisplayName("Should allow switching from snapshot to stable release")
+    @DisplayName("Should correctly detect if a stable release is newer than current version (also for Snapshots)")
     void testReleaseNewerFromSnapshot() {
-        assertThat(UpdateService.isReleaseNewer("v0.5.2", "0.6.0-SNAPSHOT")).isTrue();
+        // Snapshot-Version, gleiches Release-Tag → KEIN Update (Fix für falschen Update-Alert)
+        assertThat(UpdateService.isReleaseNewer("v0.7.0", "0.7.0-SNAPSHOT")).isFalse();
+        assertThat(UpdateService.isReleaseNewer("0.7.0", "0.7.0-SNAPSHOT")).isFalse();
+
+        // Snapshot-Version, neuere Release-Version → Update verfügbar
+        assertThat(UpdateService.isReleaseNewer("v0.8.0", "0.7.0-SNAPSHOT")).isTrue();
+        assertThat(UpdateService.isReleaseNewer("v1.0.0", "0.7.0-SNAPSHOT")).isTrue();
+
+        // Snapshot-Version, ältere Release-Version → kein Update
+        assertThat(UpdateService.isReleaseNewer("v0.5.2", "0.6.0-SNAPSHOT")).isFalse();
+
+        // Stabiles Release vs stabiles Release
         assertThat(UpdateService.isReleaseNewer("v0.5.0", "0.5.2")).isFalse();
         assertThat(UpdateService.isReleaseNewer("v0.6.0", "0.5.2")).isTrue();
+
+        // Null-Safety
+        assertThat(UpdateService.isReleaseNewer(null, "0.7.0-SNAPSHOT")).isFalse();
+        assertThat(UpdateService.isReleaseNewer("v0.7.0", null)).isFalse();
     }
 
     @Test

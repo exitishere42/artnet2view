@@ -223,12 +223,33 @@ public class UpdateService {
         }
     }
 
+    /**
+     * Prüft, ob das neueste stabile Release neuer ist als die installierte Version.
+     * <p>
+     * Wenn der Nutzer einen Snapshot verwendet, wird das Release nur dann als neuer markiert,
+     * wenn das Release-Tag eine höhere Version als die Basis des Snapshots darstellt.
+     * Beispiel: Snapshot "0.7.0-SNAPSHOT" und Release "v0.7.0" → kein Update (false).
+     *           Snapshot "0.7.0-SNAPSHOT" und Release "v0.8.0" → Update verfügbar (true).
+     * </p>
+     *
+     * @param latestTag      Neuestes Release-Tag auf GitHub (z. B. "v0.7.0")
+     * @param currentVersion Aktuell installierte Version (z. B. "0.7.0-SNAPSHOT")
+     * @return true, wenn das Release neuer als die aktuelle Version ist
+     */
     public static boolean isReleaseNewer(String latestTag, String currentVersion) {
         if (latestTag == null || currentVersion == null) {
             return false;
         }
         if (currentVersion.toUpperCase().contains("SNAPSHOT")) {
-            return true;
+            // Snapshot-Basis-Version extrahieren (z.B. "0.7.0-SNAPSHOT" → "0.7.0")
+            String snapshotBase = currentVersion.toUpperCase().replace("-SNAPSHOT", "").trim();
+            String cleanTag = latestTag.trim().replaceAll("^[^0-9]+", "");
+            // Wenn das Release-Tag identisch mit der Snapshot-Basis ist, gibt es kein neues Release
+            if (cleanTag.equalsIgnoreCase(snapshotBase)) {
+                return false;
+            }
+            // Ansonsten prüfen, ob das Release-Tag wirklich neuer ist als die Snapshot-Basis
+            return isVersionNewer(latestTag, snapshotBase);
         }
         return isVersionNewer(latestTag, currentVersion);
     }
