@@ -79,6 +79,40 @@ class OrbitCameraControllerTest {
     }
 
     @Test
+    @DisplayName("MMB Drag in side view pans along world Z-axis instead of world X-axis")
+    void testSideViewPanningMmbDragPansAlongZAxis() {
+        PerspectiveCamera camera = new PerspectiveCamera(true);
+        OrbitCameraController controller = new OrbitCameraController(camera);
+        controller.setSideView(); // yaw = 90.0, pitch = 0.0
+
+        // Drag mouse horizontally by +50 pixels
+        controller.handleMousePressed(createMouseEvent(MouseEvent.MOUSE_PRESSED, 100, 100, MouseButton.MIDDLE, false, false, false));
+        controller.handleMouseDragged(createMouseEvent(MouseEvent.MOUSE_DRAGGED, 150, 100, MouseButton.MIDDLE, false, false, false));
+
+        // In side view (facing along X axis), horizontal screen movement must move along world Z axis!
+        // World X must remain at 0.0
+        assertThat(controller.getPivotX()).isCloseTo(0.0, org.assertj.core.data.Offset.offset(0.001));
+        assertThat(controller.getPivotZ()).isNotEqualTo(0.0);
+    }
+
+    @Test
+    @DisplayName("MMB Drag in top view pans along world Z-axis for vertical mouse movement")
+    void testTopViewPanningMmbDragPansAlongZAxis() {
+        PerspectiveCamera camera = new PerspectiveCamera(true);
+        OrbitCameraController controller = new OrbitCameraController(camera);
+        controller.setTopView(); // yaw = 0.0, pitch = -89.0
+
+        // Drag mouse vertically by +50 pixels
+        controller.handleMousePressed(createMouseEvent(MouseEvent.MOUSE_PRESSED, 100, 100, MouseButton.MIDDLE, false, false, false));
+        controller.handleMouseDragged(createMouseEvent(MouseEvent.MOUSE_DRAGGED, 100, 150, MouseButton.MIDDLE, false, false, false));
+
+        // In top view (facing down towards Y), vertical screen movement must move along world Z axis
+        // World Y must remain at (or near) 0.0
+        assertThat(controller.getPivotY()).isCloseTo(0.0, org.assertj.core.data.Offset.offset(0.05));
+        assertThat(controller.getPivotZ()).isNotEqualTo(0.0);
+    }
+
+    @Test
     @DisplayName("Clean LMB Drag without modifiers does NOT move or rotate camera (SolidCraft selection only)")
     void testLmbDragDoesNotMoveCamera() {
         PerspectiveCamera camera = new PerspectiveCamera(true);

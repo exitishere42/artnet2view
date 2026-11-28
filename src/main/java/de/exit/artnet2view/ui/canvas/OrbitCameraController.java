@@ -1,5 +1,6 @@
 package de.exit.artnet2view.ui.canvas;
 
+import javafx.geometry.Point3D;
 import javafx.scene.Node;
 import javafx.scene.PerspectiveCamera;
 import javafx.scene.input.MouseButton;
@@ -91,11 +92,19 @@ public class OrbitCameraController {
                 rotateX.setAngle(newPitch);
             }
         } else if (isPan) {
-            // SolidCraft Pan: MMB Drag verschiebt den Bildausschnitt
+            // SolidCraft CAD View-Plane Pan: Verschiebt den Bildausschnitt parallel zur aktuellen Kamera-Ansichtsebene
             double currentDist = Math.abs(cameraDistance.getZ());
             double panSpeed = 0.015 * (currentDist / 15.0);
-            pivotTranslate.setX(pivotTranslate.getX() - (deltaX * panSpeed));
-            pivotTranslate.setY(pivotTranslate.getY() - (deltaY * panSpeed));
+
+            // Lokales Delta im Kamerasystem (X = rechts, Y = unten)
+            Point3D deltaCam = new Point3D(deltaX * panSpeed, deltaY * panSpeed, 0);
+
+            // Transformation des 2D-Kamerabewegungsvektors in den 3D-Weltraum via aktueller Pitch- und Yaw-Rotation
+            Point3D deltaWorld = rotateY.deltaTransform(rotateX.deltaTransform(deltaCam));
+
+            pivotTranslate.setX(pivotTranslate.getX() - deltaWorld.getX());
+            pivotTranslate.setY(pivotTranslate.getY() - deltaWorld.getY());
+            pivotTranslate.setZ(pivotTranslate.getZ() - deltaWorld.getZ());
         }
         // Linksklick ohne Modifikator tut bewusst nichts (reine Selektion)
     }
@@ -195,6 +204,10 @@ public class OrbitCameraController {
 
     public double getPivotY() {
         return pivotTranslate.getY();
+    }
+
+    public double getPivotZ() {
+        return pivotTranslate.getZ();
     }
 
     public double getDistance() {
