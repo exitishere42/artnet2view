@@ -36,7 +36,9 @@ public class BrandActionMenu extends Popup {
         root.setMinWidth(175);
         root.setPrefWidth(178);
 
-        // 1. Project Saving (.a2v)
+        // 1. Project Management (.a2v)
+        Button btnNew = createMenuItem("new", "Neu", LucideIcon.PLUS, Color.web("#38BDF8"));
+        Button btnOpen = createMenuItem("open", "Projekt öffnen...", LucideIcon.FOLDER, Color.web("#FEDC94"));
         Button btnSave = createMenuItem("save", "Speichern", LucideIcon.SAVE, Color.web("#10B981"));
         Button btnSaveAs = createMenuItem("save_as", "Speichern unter...", LucideIcon.FILE_PEN, Color.web("#2DD4BF"));
 
@@ -48,6 +50,8 @@ public class BrandActionMenu extends Popup {
         Button btnExit = createMenuItem("exit", "Beenden", LucideIcon.LOG_OUT, Color.web("#EF4444"));
 
         root.getChildren().addAll(
+                btnNew,
+                btnOpen,
                 btnSave,
                 btnSaveAs,
                 createMenuSeparator(),

@@ -159,56 +159,6 @@ public class Artnet2viewApplication extends Application {
     private void initDefaultStage() {
         RigProject project = rigService.getActiveProject();
         project.clearAll();
-
-        // 1. Overhead Truss (3x 2m = 6m width at Y=-3.5m)
-        project.addTruss(new TrussElement(1L, TrussType.STRAIGHT_2M, new Transform3D(-2.0, -3.5, 0, 0, 0, 0)));
-        project.addTruss(new TrussElement(2L, TrussType.STRAIGHT_2M, new Transform3D(0.0, -3.5, 0, 0, 0, 0)));
-        project.addTruss(new TrussElement(3L, TrussType.STRAIGHT_2M, new Transform3D(2.0, -3.5, 0, 0, 0, 0)));
-
-        // 2. Hanging U'King ZQ02040 Moving Head Spots (11 Channels each)
-        double[] spotX = new double[]{-2.5, -0.8, 0.8, 2.5};
-        for (int i = 0; i < spotX.length; i++) {
-            Fixture spot = new Fixture(
-                    (long) (10 + i),
-                    "ZQ02040 Spot " + (i + 1),
-                    FixtureType.MOVING_HEAD_ZQ02040,
-                    0,
-                    1 + (i * 11),
-                    11,
-                    new Transform3D(spotX[i], -3.5, 0, 0, 0, 0),
-                    false,
-                    false,
-                    6.0
-            );
-            project.addFixture(spot);
-        }
-
-        // 3. Floor LED Pars
-        project.addFixture(new Fixture(
-                20L,
-                "Par Left",
-                FixtureType.LED_PAR,
-                0,
-                45,
-                8,
-                new Transform3D(-4.0, -0.2, -1.0, -45.0, 30.0, 0),
-                false,
-                false,
-                25.0
-        ));
-        project.addFixture(new Fixture(
-                21L,
-                "Par Right",
-                FixtureType.LED_PAR,
-                0,
-                53,
-                8,
-                new Transform3D(4.0, -0.2, -1.0, -45.0, -30.0, 0),
-                false,
-                false,
-                25.0
-        ));
-
         reloadStageFromProject();
     }
 
@@ -255,6 +205,8 @@ public class Artnet2viewApplication extends Application {
             }
         });
 
+        brandMenu.setAction("new", this::handleNewProject);
+        brandMenu.setAction("open", this::handleOpenProject);
         brandMenu.setAction("save", this::handleSaveProject);
         brandMenu.setAction("save_as", this::handleSaveAsProject);
         brandMenu.setAction("check_updates", () -> AboutUpdateDialog.show(this::showOverlay, this::hideOverlay));
@@ -359,6 +311,29 @@ public class Artnet2viewApplication extends Application {
         }
         if (databaseService != null) {
             databaseService.close();
+        }
+    }
+
+    private void handleNewProject() {
+        this.currentA2vFile = null;
+        rigService.createNewProject("Neues Projekt");
+        reloadStageFromProject();
+    }
+
+    private void handleOpenProject() {
+        FileChooser fc = new FileChooser();
+        fc.setTitle("Projekt öffnen (*.a2v)");
+        fc.getExtensionFilters().add(new FileChooser.ExtensionFilter(A2vProjectService.FILE_DESCRIPTION, "*" + A2vProjectService.FILE_EXTENSION));
+        File file = fc.showOpenDialog(primaryStage);
+        if (file != null) {
+            try {
+                RigProject loaded = a2vProjectService.loadFromFile(file);
+                rigService.setActiveProject(loaded);
+                this.currentA2vFile = file;
+                reloadStageFromProject();
+            } catch (Exception ex) {
+                showError("Fehler beim Öffnen", "Das Projekt konnte nicht geladen werden:\n" + ex.getMessage());
+            }
         }
     }
 

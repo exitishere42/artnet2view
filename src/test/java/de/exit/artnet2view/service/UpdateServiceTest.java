@@ -18,6 +18,7 @@ class UpdateServiceTest {
         assertThat(UpdateService.isVersionNewer("v1.1.1", "1.1.0")).isTrue();
         assertThat(UpdateService.isVersionNewer("v2.0.0", "1.1.0")).isTrue();
 
+        assertThat(UpdateService.isVersionNewer("v0.4.1", UpdateService.CURRENT_VERSION)).isFalse();
         assertThat(UpdateService.isVersionNewer("v0.4.0", UpdateService.CURRENT_VERSION)).isFalse();
         assertThat(UpdateService.isVersionNewer("v0.3.0", UpdateService.CURRENT_VERSION)).isFalse();
         assertThat(UpdateService.isVersionNewer("v1.1.0", "1.1.0")).isFalse();
