@@ -151,8 +151,22 @@ public class Artnet2viewApplication extends Application {
                 return;
             }
 
+            // Do not intercept shortcuts when an overlay dialog is open
+            if (overlayPane.isVisible()) {
+                return;
+            }
+
             // Do not intercept shortcuts when typing in a text field
             if (scene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) {
+                return;
+            }
+
+            // Delete / Backspace: Delete selected fixture or truss
+            if (e.getCode() == KeyCode.DELETE || e.getCode() == KeyCode.BACK_SPACE) {
+                if (rigService.deleteSelection()) {
+                    reloadStageFromProject();
+                    e.consume();
+                }
                 return;
             }
 

@@ -136,7 +136,7 @@ mvn clean test
 mvn clean package
 ```
 
-The standalone executable fat JAR will be generated at `target/artnet2view-0.5.1-all.jar`.
+The standalone executable fat JAR will be generated at `target/artnet2view-0.5.2-all.jar`.
 
 ---
 

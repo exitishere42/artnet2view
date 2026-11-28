@@ -129,4 +129,38 @@ class RigServiceTest {
         assertThat(rigService.getActiveProject().getTrusses()).isEmpty();
         assertThat(rigService.getSelectedTruss()).isNull();
     }
+
+    @Test
+    @DisplayName("RigService deleteSelection deletes currently selected fixture")
+    void testDeleteSelectionFixture() {
+        Fixture spot = new Fixture(101L, "Spot Del", FixtureType.MOVING_HEAD_SPOT, 0, 1, 16, Transform3D.ZERO, false, false, 15.0);
+        rigService.addFixture(spot);
+        rigService.setSelectedFixture(spot);
+
+        boolean deleted = rigService.deleteSelection();
+        assertThat(deleted).isTrue();
+        assertThat(rigService.getActiveProject().getFixtures()).isEmpty();
+        assertThat(rigService.getSelectedFixture()).isNull();
+    }
+
+    @Test
+    @DisplayName("RigService deleteSelection deletes currently selected truss")
+    void testDeleteSelectionTruss() {
+        TrussElement truss = new TrussElement(201L, TrussType.STRAIGHT_2M, Transform3D.ZERO);
+        rigService.addTruss(truss);
+        rigService.setSelectedTruss(truss);
+
+        boolean deleted = rigService.deleteSelection();
+        assertThat(deleted).isTrue();
+        assertThat(rigService.getActiveProject().getTrusses()).isEmpty();
+        assertThat(rigService.getSelectedTruss()).isNull();
+    }
+
+    @Test
+    @DisplayName("RigService deleteSelection returns false when nothing is selected")
+    void testDeleteSelectionNothingSelected() {
+        rigService.clearSelection();
+        boolean deleted = rigService.deleteSelection();
+        assertThat(deleted).isFalse();
+    }
 }

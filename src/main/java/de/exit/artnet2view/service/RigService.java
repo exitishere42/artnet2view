@@ -137,6 +137,25 @@ public class RigService {
         selectedTrussProperty.set(null);
     }
 
+    /**
+     * Deletes the currently selected fixture or truss element from the rig.
+     *
+     * @return true if an element was selected and removed, false otherwise
+     */
+    public boolean deleteSelection() {
+        Fixture selectedFix = getSelectedFixture();
+        if (selectedFix != null) {
+            removeFixture(selectedFix.id());
+            return true;
+        }
+        TrussElement selectedTruss = getSelectedTruss();
+        if (selectedTruss != null) {
+            removeTruss(selectedTruss.id());
+            return true;
+        }
+        return false;
+    }
+
     public Fixture getSelectedFixture() {
         return selectedFixtureProperty.get();
     }
