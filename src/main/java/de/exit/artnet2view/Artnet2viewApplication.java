@@ -148,6 +148,32 @@ public class Artnet2viewApplication extends Application {
             if (e.getCode() == KeyCode.ESCAPE && overlayPane.isVisible()) {
                 hideOverlay();
                 e.consume();
+                return;
+            }
+
+            // Do not intercept shortcuts when typing in a text field
+            if (scene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) {
+                return;
+            }
+
+            // Ctrl+C / Cmd+C: Copy selected fixture or truss
+            if ((e.isControlDown() || e.isShortcutDown()) && e.getCode() == KeyCode.C) {
+                if (rigService.getSelectedFixture() != null || rigService.getSelectedTruss() != null) {
+                    rigService.copySelection();
+                    e.consume();
+                }
+            }
+
+            // Ctrl+V / Cmd+V: Paste at the position of the currently selected element
+            if ((e.isControlDown() || e.isShortcutDown()) && e.getCode() == KeyCode.V) {
+                if (rigService.hasCopiedItem()) {
+                    boolean pasted = rigService.pasteSelection(nextEntityId::incrementAndGet);
+                    if (pasted) {
+                        reloadStageFromProject();
+                        rightDockView.showInspectorTab();
+                        e.consume();
+                    }
+                }
             }
         });
 
