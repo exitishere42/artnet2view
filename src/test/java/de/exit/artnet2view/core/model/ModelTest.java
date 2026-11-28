@@ -1,7 +1,12 @@
 package de.exit.artnet2view.core.model;
 
+import de.exit.artnet2view.core.fixture.ChannelDefinition;
+import de.exit.artnet2view.core.fixture.ChannelType;
+import de.exit.artnet2view.core.fixture.DmxMode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +48,47 @@ class ModelTest {
         assertThat(f.startChannel()).isEqualTo(1);
         assertThat(f.channelCount()).isEqualTo(16);
         assertThat(f.endChannel()).isEqualTo(16);
+        assertThat(f.isMovingHead()).isTrue();
+        assertThat(f.dmxMode()).isNull();
+    }
+
+    @Test
+    @DisplayName("Fixture with custom DmxMode")
+    void testFixtureWithDmxMode() {
+        DmxMode mode = new DmxMode("7CH", List.of(
+                new ChannelDefinition(0, "Pan", ChannelType.PAN, 0, false),
+                new ChannelDefinition(1, "Tilt", ChannelType.TILT, 0, false),
+                new ChannelDefinition(2, "Dimmer", ChannelType.DIMMER, 0, false),
+                new ChannelDefinition(3, "Red", ChannelType.RED, 0, false),
+                new ChannelDefinition(4, "Green", ChannelType.GREEN, 0, false),
+                new ChannelDefinition(5, "Blue", ChannelType.BLUE, 0, false),
+                new ChannelDefinition(6, "White", ChannelType.WHITE, 0, false)
+        ));
+
+        Fixture f = new Fixture(
+                2L,
+                "Custom Spot",
+                FixtureType.MOVING_HEAD_SPOT,
+                1,
+                10,
+                7,
+                Transform3D.ZERO,
+                false,
+                false,
+                12.0,
+                mode
+        );
+
+        assertThat(f.universe()).isEqualTo(1);
+        assertThat(f.startChannel()).isEqualTo(10);
+        assertThat(f.channelCount()).isEqualTo(7);
+        assertThat(f.endChannel()).isEqualTo(16);
+        assertThat(f.dmxMode()).isNotNull();
+        assertThat(f.isMovingHead()).isTrue();
+
+        Fixture moved = f.withTransform(new Transform3D(1, 2, 3, 0, 0, 0));
+        assertThat(moved.dmxMode()).isEqualTo(mode);
+        assertThat(moved.transform().x()).isEqualTo(1.0);
     }
 
     @Test

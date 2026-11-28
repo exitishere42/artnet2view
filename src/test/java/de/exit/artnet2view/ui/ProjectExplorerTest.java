@@ -29,20 +29,26 @@ class ProjectExplorerTest {
     }
 
     @Test
-    @DisplayName("ExplorerAddMenu registers actions for spot, par, and truss")
+    @DisplayName("ExplorerAddMenu registers actions for patch_fixture, spot, par, and truss")
     void testExplorerAddMenuActions() {
         ExplorerAddMenu menu = new ExplorerAddMenu();
+        AtomicBoolean patchCalled = new AtomicBoolean(false);
         AtomicBoolean spotCalled = new AtomicBoolean(false);
         AtomicBoolean parCalled = new AtomicBoolean(false);
         AtomicBoolean trussCalled = new AtomicBoolean(false);
 
+        menu.setAction("patch_fixture", () -> patchCalled.set(true));
         menu.setAction("moving_head", () -> spotCalled.set(true));
         menu.setAction("par", () -> parCalled.set(true));
         menu.setAction("truss", () -> trussCalled.set(true));
 
+        assertThat(menu.getItem("patch_fixture")).isNotNull();
         assertThat(menu.getItem("moving_head")).isNotNull();
         assertThat(menu.getItem("par")).isNotNull();
         assertThat(menu.getItem("truss")).isNotNull();
+
+        menu.getItem("patch_fixture").fire();
+        assertThat(patchCalled.get()).isTrue();
 
         menu.getItem("moving_head").fire();
         assertThat(spotCalled.get()).isTrue();

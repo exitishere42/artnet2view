@@ -5,13 +5,16 @@ import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.Transform3D;
 import de.exit.artnet2view.core.model.TrussElement;
 import de.exit.artnet2view.core.model.TrussType;
+import de.exit.artnet2view.service.FixtureLibraryService;
 import de.exit.artnet2view.service.RigService;
+import de.exit.artnet2view.ui.dialog.FixturePatchDialog;
 import de.exit.artnet2view.ui.menu.ExplorerAddMenu;
 import de.exit.artnet2view.ui.theme.LucideIcon;
 import de.exit.artnet2view.ui.theme.ThemeConstants;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
@@ -29,11 +32,14 @@ import java.util.function.Supplier;
  * Right-side Dock Container featuring a two-tab navigation system:
  * - Tab 1: Project Explorer (hierarchical tree of Moving Heads, PAR lights, and Trusses)
  * - Tab 2: Inspector (detailed property inspector for selected Fixture or Truss)
- * Includes top-right JDMX-style '+' Add Button opening ExplorerAddMenu.
+ * Includes top-right JDMX-style '+' Add Button opening ExplorerAddMenu with 1:1 Fixture Patching.
  */
 public class RightDockView extends VBox {
 
     private final RigService rigService;
+    private final FixtureLibraryService libraryService;
+    private final Consumer<Node> showOverlay;
+    private final Runnable hideOverlay;
     private final Supplier<Long> idGenerator;
     private final Runnable onStageModified;
 
@@ -49,9 +55,22 @@ public class RightDockView extends VBox {
                          Consumer<Fixture> onFixtureUpdated,
                          Runnable onStageModified,
                          Supplier<Long> idGenerator) {
+        this(rigService, null, null, null, onFixtureUpdated, onStageModified, idGenerator);
+    }
+
+    public RightDockView(RigService rigService,
+                         FixtureLibraryService libraryService,
+                         Consumer<Node> showOverlay,
+                         Runnable hideOverlay,
+                         Consumer<Fixture> onFixtureUpdated,
+                         Runnable onStageModified,
+                         Supplier<Long> idGenerator) {
         this.rigService = Objects.requireNonNull(rigService, "rigService must not be null");
+        this.libraryService = libraryService;
+        this.showOverlay = showOverlay;
+        this.hideOverlay = hideOverlay;
         this.onStageModified = onStageModified;
-        this.idGenerator = idGenerator != null ? idGenerator : () -> System.currentTimeMillis();
+        this.idGenerator = idGenerator != null ? idGenerator : System::currentTimeMillis;
 
         setPrefWidth(320);
         setMinWidth(300);
@@ -143,6 +162,25 @@ public class RightDockView extends VBox {
     }
 
     private void initAddActions() {
+        addMenu.setAction("patch_fixture", () -> {
+            if (showOverlay != null && hideOverlay != null && libraryService != null) {
+                FixturePatchDialog.show(
+                        showOverlay,
+                        hideOverlay,
+                        libraryService,
+                        rigService,
+                        () -> {
+                            if (onStageModified != null) {
+                                onStageModified.run();
+                            }
+                            rebuildExplorer();
+                            showInspectorTab();
+                        },
+                        idGenerator
+                );
+            }
+        });
+
         addMenu.setAction("moving_head", () -> {
             long id = idGenerator.get();
             Fixture spot = new Fixture(

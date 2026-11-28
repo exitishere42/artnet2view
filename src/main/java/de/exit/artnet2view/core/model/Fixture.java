@@ -1,7 +1,12 @@
 package de.exit.artnet2view.core.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.exit.artnet2view.core.fixture.DmxMode;
+
 /**
  * Lighting fixture with 3D transform, Art-Net universe patch, and DMX channel configuration.
+ * Supports custom fixture profiles via {@link DmxMode}.
  *
  * @param id           unique entity ID
  * @param name         user-assigned name
@@ -13,7 +18,9 @@ package de.exit.artnet2view.core.model;
  * @param panInvert    whether Pan rotation is inverted
  * @param tiltInvert   whether Tilt rotation is inverted
  * @param beamAngle    beam cone angle in degrees
+ * @param dmxMode      optional patched DMX mode definition with channel mapping
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record Fixture(
         Long id,
         String name,
@@ -24,8 +31,17 @@ public record Fixture(
         Transform3D transform,
         boolean panInvert,
         boolean tiltInvert,
-        double beamAngle
+        double beamAngle,
+        DmxMode dmxMode
 ) {
+    /**
+     * Backward-compatible constructor without custom DmxMode.
+     */
+    public Fixture(Long id, String name, FixtureType type, int universe, int startChannel, int channelCount,
+                   Transform3D transform, boolean panInvert, boolean tiltInvert, double beamAngle) {
+        this(id, name, type, universe, startChannel, channelCount, transform, panInvert, tiltInvert, beamAngle, null);
+    }
+
     public Fixture {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("Fixture name must not be blank");
@@ -54,7 +70,18 @@ public record Fixture(
         return startChannel + channelCount - 1;
     }
 
+    /**
+     * Checks if this fixture behaves as a Moving Head with Pan/Tilt capability.
+     */
+    @JsonIgnore
+    public boolean isMovingHead() {
+        if (dmxMode != null) {
+            return dmxMode.hasPanTilt();
+        }
+        return type.isMovingHead();
+    }
+
     public Fixture withTransform(Transform3D newTransform) {
-        return new Fixture(id, name, type, universe, startChannel, channelCount, newTransform, panInvert, tiltInvert, beamAngle);
+        return new Fixture(id, name, type, universe, startChannel, channelCount, newTransform, panInvert, tiltInvert, beamAngle, dmxMode);
     }
 }

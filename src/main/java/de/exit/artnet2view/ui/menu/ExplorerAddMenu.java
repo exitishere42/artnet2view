@@ -16,7 +16,7 @@ import java.util.Map;
 
 /**
  * Action dropdown menu for adding new elements in the Project Explorer dock.
- * Styled identically to JDMX's ExplorerAddMenu.
+ * Styled identically to JDMX's ExplorerAddMenu, including Fixture Patching.
  */
 public class ExplorerAddMenu extends Popup {
 
@@ -33,14 +33,17 @@ public class ExplorerAddMenu extends Popup {
         if (cssUrl != null) {
             root.getStylesheets().add(cssUrl.toExternalForm());
         }
-        root.setMinWidth(170);
-        root.setPrefWidth(178);
+        root.setMinWidth(180);
+        root.setPrefWidth(190);
 
+        Button btnPatch = createMenuItem("patch_fixture", "Gerät patchen...", LucideIcon.PLUS, Color.web("#38BDF8"));
         Button btnSpot = createMenuItem("moving_head", "Moving Head", LucideIcon.BOX, Color.web("#38BDF8"));
         Button btnPar = createMenuItem("par", "PAR-Scheinwerfer", LucideIcon.BOX, Color.web("#F59E0B"));
         Button btnTruss = createMenuItem("truss", "Traverse (2m)", LucideIcon.LAYERS, Color.web("#A78BFA"));
 
         root.getChildren().addAll(
+                btnPatch,
+                createMenuSeparator(),
                 btnSpot,
                 btnPar,
                 createMenuSeparator(),

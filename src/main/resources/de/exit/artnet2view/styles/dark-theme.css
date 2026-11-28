@@ -323,3 +323,190 @@
 }
 
 
+
+/* ==========================================================================
+   In-App Patch & Settings Dialog (Identical 1:1 to JDMX)
+   ========================================================================== */
+
+.settings-dialog-card {
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #2E2E2E;
+    -fx-border-width: 1px;
+    -fx-border-radius: 8px;
+    -fx-background-radius: 8px;
+    -fx-padding: 18px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.75), 24, 0, 0, 8);
+}
+
+.settings-dialog-header {
+    -fx-padding: 0 0 10 0;
+    -fx-border-color: #2E2E2E;
+    -fx-border-width: 0 0 1 0;
+}
+
+.settings-dialog-title {
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #F3F4F6;
+}
+
+.dialog-close-button {
+    -fx-background-color: #242424;
+    -fx-border-color: #383838;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 4 6;
+    -fx-cursor: hand;
+}
+
+.dialog-close-button:hover {
+    -fx-background-color: rgba(239, 68, 68, 0.20);
+    -fx-border-color: #EF4444;
+}
+
+.dialog-close-button:pressed {
+    -fx-background-color: rgba(239, 68, 68, 0.35);
+    -fx-border-color: #EF4444;
+}
+
+.settings-search-box {
+    -fx-background-color: #242424;
+    -fx-border-color: #383838;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 3 8;
+    -fx-alignment: CENTER_LEFT;
+}
+
+.settings-search-box:focused-within {
+    -fx-border-color: #38BDF8;
+    -fx-background-color: #282828;
+}
+
+.settings-search-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #F3F4F6;
+    -fx-prompt-text-fill: #9CA3AF;
+    -fx-font-size: 13px;
+    -fx-padding: 4 4;
+}
+
+.settings-label {
+    -fx-text-fill: #D1D5DB;
+    -fx-font-size: 13px;
+}
+
+.settings-sublabel {
+    -fx-text-fill: #9CA3AF;
+    -fx-font-size: 12px;
+    -fx-font-weight: 600;
+}
+
+/* Spinner (DMX Adressen & Universen) */
+.spinner {
+    -fx-background-color: #242424;
+    -fx-border-color: #383838;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+}
+
+.spinner .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #F3F4F6;
+    -fx-font-size: 13px;
+    -fx-padding: 4 6;
+}
+
+.spinner .increment-arrow-button, .spinner .decrement-arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 3 6;
+    -fx-cursor: hand;
+}
+
+.spinner .increment-arrow-button:hover, .spinner .decrement-arrow-button:hover {
+    -fx-background-color: #333333;
+}
+
+.spinner .increment-arrow, .spinner .decrement-arrow {
+    -fx-background-color: #9CA3AF;
+}
+
+/* ComboBox */
+.settings-combo, .combo-box {
+    -fx-background-color: #242424;
+    -fx-border-color: #383838;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-cursor: hand;
+}
+
+.combo-box .list-cell {
+    -fx-text-fill: #F3F4F6;
+    -fx-font-size: 12px;
+    -fx-background-color: transparent;
+    -fx-padding: 3 8;
+}
+
+.combo-box-popup .list-view {
+    -fx-background-color: #1E1E1E;
+    -fx-border-color: #383838;
+    -fx-border-width: 1px;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.6), 10, 0, 0, 4);
+}
+
+.combo-box-popup .list-cell:filled:hover {
+    -fx-background-color: #2A2A2A;
+    -fx-text-fill: #FFFFFF;
+}
+
+.combo-box-popup .list-cell:filled:selected {
+    -fx-background-color: #38BDF8;
+    -fx-text-fill: #0F172A;
+    -fx-font-weight: 600;
+}
+
+.settings-dialog-footer {
+    -fx-padding: 10 0 0 0;
+    -fx-border-color: #2E2E2E;
+    -fx-border-width: 1 0 0 0;
+}
+
+.settings-btn-secondary {
+    -fx-background-color: #2A2A2A;
+    -fx-text-fill: #D1D5DB;
+    -fx-border-color: #383838;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 6 14;
+    -fx-font-size: 12px;
+    -fx-cursor: hand;
+}
+
+.settings-btn-secondary:hover {
+    -fx-background-color: #333333;
+    -fx-text-fill: #F3F4F6;
+}
+
+.settings-btn-primary {
+    -fx-background-color: #2E2E2E;
+    -fx-text-fill: #F3F4F6;
+    -fx-border-color: #4B5563;
+    -fx-border-radius: 4px;
+    -fx-background-radius: 4px;
+    -fx-padding: 6 18;
+    -fx-font-size: 13px;
+    -fx-font-weight: 600;
+    -fx-cursor: hand;
+}
+
+.settings-btn-primary:hover {
+    -fx-background-color: #3A3A3A;
+}

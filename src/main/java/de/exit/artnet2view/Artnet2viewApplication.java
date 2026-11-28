@@ -5,6 +5,7 @@ import de.exit.artnet2view.core.model.*;
 import de.exit.artnet2view.service.A2vProjectService;
 import de.exit.artnet2view.service.ArtNetService;
 import de.exit.artnet2view.service.DatabaseService;
+import de.exit.artnet2view.service.FixtureLibraryService;
 import de.exit.artnet2view.service.RigRepository;
 import de.exit.artnet2view.service.RigService;
 import de.exit.artnet2view.ui.canvas.Stage3DCanvas;
@@ -47,6 +48,7 @@ public class Artnet2viewApplication extends Application {
     private RigService rigService;
     private ArtNetService artNetService;
     private A2vProjectService a2vProjectService;
+    private FixtureLibraryService fixtureLibraryService;
 
     private Stage3DCanvas stage3DCanvas;
     private RightDockView rightDockView;
@@ -69,6 +71,7 @@ public class Artnet2viewApplication extends Application {
         this.rigRepository = new RigRepository(databaseService);
         this.rigService = new RigService(rigRepository);
         this.a2vProjectService = new A2vProjectService();
+        this.fixtureLibraryService = new FixtureLibraryService();
         this.artNetService = new ArtNetService(new DmxUniverseBuffer(), 6454);
         this.artNetService.start();
 
@@ -82,6 +85,9 @@ public class Artnet2viewApplication extends Application {
         // Right Dock (Project Explorer & Inspector Tabs)
         this.rightDockView = new RightDockView(
                 rigService,
+                fixtureLibraryService,
+                this::showOverlay,
+                this::hideOverlay,
                 stage3DCanvas::updateFixture,
                 this::reloadStageFromProject,
                 nextEntityId::incrementAndGet

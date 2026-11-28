@@ -1,6 +1,8 @@
 package de.exit.artnet2view.ui.canvas;
 
 import de.exit.artnet2view.core.dmx.ChannelMapping;
+import de.exit.artnet2view.core.fixture.ChannelType;
+import de.exit.artnet2view.core.fixture.DmxMode;
 import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.Transform3D;
@@ -18,6 +20,7 @@ import java.util.function.Consumer;
  * Interactive 3D scene-graph representation of a lighting fixture.
  * Optimized with shared housing materials, reduced primitive tessellation,
  * and strict DMX dirty-checking to avoid redundant scene-graph invalidation.
+ * Supports both predefined fixture types and custom imported profiles via {@link DmxMode}.
  */
 public class Fixture3DNode extends Group {
 
@@ -114,7 +117,7 @@ public class Fixture3DNode extends Group {
     private void buildGeometry() {
         getChildren().addAll(selectionRing, transformGizmo);
 
-        if (fixture.type().isMovingHead()) {
+        if (fixture.isMovingHead()) {
             Box base = new Box(0.32, 0.12, 0.32);
             base.setMaterial(HOUSING_MAT);
             base.setTranslateY(0.06);
@@ -158,7 +161,7 @@ public class Fixture3DNode extends Group {
 
             getChildren().addAll(base, yokeGroup);
 
-        } else if (fixture.type() == FixtureType.LED_PAR) {
+        } else if (fixture.type() == FixtureType.LED_PAR || (fixture.dmxMode() != null && !fixture.isMovingHead())) {
             Cylinder can = new Cylinder(0.12, 0.24, 12);
             can.setMaterial(HOUSING_MAT);
             can.setTranslateY(0.12);
@@ -236,6 +239,10 @@ public class Fixture3DNode extends Group {
         int start = fixture.startChannel() - 1;
         if (start < 0 || start >= universeData.length) {
             return false;
+        }
+
+        if (fixture.dmxMode() != null) {
+            return applyDynamicDmx(universeData, start);
         }
 
         if (fixture.type().isMovingHead()) {
@@ -352,6 +359,100 @@ public class Fixture3DNode extends Group {
             lastW = w;
             return sceneMutated;
         }
+    }
+
+    private boolean applyDynamicDmx(byte[] universeData, int start) {
+        DmxMode mode = fixture.dmxMode();
+        int panOffset = mode.findChannelOffset(ChannelType.PAN);
+        int panFineOffset = mode.findChannelOffset(ChannelType.PAN_FINE);
+        int tiltOffset = mode.findChannelOffset(ChannelType.TILT);
+        int tiltFineOffset = mode.findChannelOffset(ChannelType.TILT_FINE);
+        int dimmerOffset = mode.findChannelOffset(ChannelType.DIMMER);
+        int shutterOffset = mode.findChannelOffset(ChannelType.SHUTTER);
+        int rOffset = mode.findChannelOffset(ChannelType.RED);
+        int gOffset = mode.findChannelOffset(ChannelType.GREEN);
+        int bOffset = mode.findChannelOffset(ChannelType.BLUE);
+        int wOffset = mode.findChannelOffset(ChannelType.WHITE);
+
+        int panCoarse = (panOffset >= 0 && start + panOffset < universeData.length) ? (universeData[start + panOffset] & 0xFF) : 0;
+        int panFine = (panFineOffset >= 0 && start + panFineOffset < universeData.length) ? (universeData[start + panFineOffset] & 0xFF) : 0;
+        int tiltCoarse = (tiltOffset >= 0 && start + tiltOffset < universeData.length) ? (universeData[start + tiltOffset] & 0xFF) : 128;
+        int tiltFine = (tiltFineOffset >= 0 && start + tiltFineOffset < universeData.length) ? (universeData[start + tiltFineOffset] & 0xFF) : 0;
+
+        int dimmer = (dimmerOffset >= 0 && start + dimmerOffset < universeData.length) ? (universeData[start + dimmerOffset] & 0xFF) : 255;
+        int strobe = (shutterOffset >= 0 && start + shutterOffset < universeData.length) ? (universeData[start + shutterOffset] & 0xFF) : 0;
+
+        int r = (rOffset >= 0 && start + rOffset < universeData.length) ? (universeData[start + rOffset] & 0xFF) : 0;
+        int g = (gOffset >= 0 && start + gOffset < universeData.length) ? (universeData[start + gOffset] & 0xFF) : 0;
+        int b = (bOffset >= 0 && start + bOffset < universeData.length) ? (universeData[start + bOffset] & 0xFF) : 0;
+        int w = (wOffset >= 0 && start + wOffset < universeData.length) ? (universeData[start + wOffset] & 0xFF) : 0;
+
+        if (dimmerOffset < 0 && (rOffset >= 0 || gOffset >= 0 || bOffset >= 0 || wOffset >= 0)) {
+            dimmer = Math.max(Math.max(r, g), Math.max(b, w));
+        }
+
+        boolean panInv = fixture.panInvert();
+        boolean tiltInv = fixture.tiltInvert();
+        boolean strobing = ChannelMapping.isStrobing(strobe) && dimmer > 0;
+
+        boolean unchanged = panCoarse == lastPanCoarse && panFine == lastPanFine
+                && tiltCoarse == lastTiltCoarse && tiltFine == lastTiltFine
+                && dimmer == lastDimmer && strobe == lastStrobe
+                && r == lastR && g == lastG && b == lastB && w == lastW
+                && panInv == lastPanInvert && tiltInv == lastTiltInvert;
+
+        if (unchanged && !strobing) {
+            return false;
+        }
+
+        boolean sceneMutated = false;
+
+        if (fixture.isMovingHead()) {
+            if (panCoarse != lastPanCoarse || panFine != lastPanFine || panInv != lastPanInvert) {
+                panRotate.setAngle(ChannelMapping.calculatePanAngle(panCoarse, panFine, 540.0, panInv));
+                lastPanCoarse = panCoarse;
+                lastPanFine = panFine;
+                lastPanInvert = panInv;
+                sceneMutated = true;
+            }
+            if (tiltCoarse != lastTiltCoarse || tiltFine != lastTiltFine || tiltInv != lastTiltInvert) {
+                tiltRotate.setAngle(ChannelMapping.calculateTiltAngle(tiltCoarse, tiltFine, 270.0, tiltInv));
+                lastTiltCoarse = tiltCoarse;
+                lastTiltFine = tiltFine;
+                lastTiltInvert = tiltInv;
+                sceneMutated = true;
+            }
+        }
+
+        boolean appearanceChanged = dimmer != lastDimmer || strobe != lastStrobe
+                || r != lastR || g != lastG || b != lastB || w != lastW || strobing;
+
+        if (appearanceChanged) {
+            double wNorm = ChannelMapping.toNormalized(w);
+            double rNorm = (r > 0 || g > 0 || b > 0 || w > 0) ? ChannelMapping.toNormalized(r) : 1.0;
+            double gNorm = (r > 0 || g > 0 || b > 0 || w > 0) ? ChannelMapping.toNormalized(g) : 0.95;
+            double bNorm = (r > 0 || g > 0 || b > 0 || w > 0) ? ChannelMapping.toNormalized(b) : 0.90;
+
+            double dimNorm = ChannelMapping.toNormalized(dimmer);
+            double strobeHz = strobing ? ChannelMapping.calculateStrobeHz(strobe) : 0.0;
+
+            if (beamNode.update(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz)) {
+                sceneMutated = true;
+            }
+            if (dimmer != lastDimmer || r != lastR || g != lastG || b != lastB || w != lastW) {
+                if (updateLens(dimNorm, rNorm, gNorm, bNorm, wNorm)) {
+                    sceneMutated = true;
+                }
+            }
+            lastDimmer = dimmer;
+            lastStrobe = strobe;
+            lastR = r;
+            lastG = g;
+            lastB = b;
+            lastW = w;
+        }
+
+        return sceneMutated;
     }
 
     private boolean updateLens(double dimNorm, double rNorm, double gNorm, double bNorm, double wNorm) {
