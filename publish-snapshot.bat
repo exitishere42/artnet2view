@@ -5,7 +5,15 @@ call mvn clean package -DskipTests
 if errorlevel 1 exit /b 1
 
 for %%F in (target\artnet2view-*-all.jar) do set "JAR=%%F"
+if not defined JAR (
+    echo [!] Kein Fat-JAR in target\ gefunden.
+    exit /b 1
+)
 copy /y "%JAR%" "artnet2view-snapshot-all.jar" >nul
+if not exist "artnet2view-snapshot-all.jar" (
+    echo [!] Kopieren des JAR fehlgeschlagen.
+    exit /b 1
+)
 
 echo [*] Aktualisiere GitHub Snapshot Release...
 gh release delete snapshot --yes >nul 2>&1
