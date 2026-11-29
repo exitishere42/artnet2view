@@ -113,39 +113,104 @@ public class OrbitCameraController {
     }
 
     /**
-     * Gedämpfter Zoom via Scrollrad oder 2-Finger-Geste.
+     * Führt einen stufenlosen Zoom auf eine neue Distanz aus.
+     * Wenn Mauskoordinaten und Viewport-Größe übergeben werden, wird der Pivot-Punkt
+     * so verschoben, dass der Punkt unter dem Cursor ortsfest bleibt (CAD Zoom-to-Mouse).
+     *
+     * @param targetDistance gewünschte neue Distanz (wird zwischen 1.0m und 150.0m begrenzt)
+     * @param mouseX         X-Koordinate des Mauszeigers im Viewport
+     * @param mouseY         Y-Koordinate des Mauszeigers im Viewport
+     * @param viewWidth      Breite des sichtbaren 3D-Viewports
+     * @param viewHeight     Höhe des sichtbaren 3D-Viewports
+     */
+    public void zoomTo(double targetDistance, double mouseX, double mouseY, double viewWidth, double viewHeight) {
+        double oldDist = Math.abs(cameraDistance.getZ());
+        double newDist = Math.max(1.0, Math.min(150.0, targetDistance));
+        if (Math.abs(newDist - oldDist) < 1e-6) {
+            return;
+        }
+
+        // CAD Zoom-to-Mouse: Nur kompensieren wenn Viewport gültige Dimensionen hat
+        if (viewWidth > 0 && viewHeight > 0) {
+            double cx = viewWidth / 2.0;
+            double cy = viewHeight / 2.0;
+            double deltaScreenX = mouseX - cx;
+            double deltaScreenY = mouseY - cy;
+
+            if (Math.abs(deltaScreenX) > 1e-3 || Math.abs(deltaScreenY) > 1e-3) {
+                // Skalierungsfaktor für Pixel auf der Fokusebene bei alter Distanz
+                double fovRadians = Math.toRadians(camera.getFieldOfView());
+                double hWorld = 2.0 * oldDist * Math.tan(fovRadians / 2.0);
+                double scale = hWorld / viewHeight;
+
+                double xCam = deltaScreenX * scale;
+                double yCam = deltaScreenY * scale;
+
+                double r = newDist / oldDist;
+                double factor = 1.0 - r;
+
+                Point3D deltaCam = new Point3D(xCam * factor, yCam * factor, 0);
+                Point3D deltaWorld = rotateY.deltaTransform(rotateX.deltaTransform(deltaCam));
+
+                pivotTranslate.setX(pivotTranslate.getX() + deltaWorld.getX());
+                pivotTranslate.setY(pivotTranslate.getY() + deltaWorld.getY());
+                pivotTranslate.setZ(pivotTranslate.getZ() + deltaWorld.getZ());
+            }
+        }
+
+        cameraDistance.setZ(-newDist);
+    }
+
+    /**
+     * Gedämpfter Zoom via Scrollrad oder 2-Finger-Geste direkt zur Cursor-Position (CAD Zoom).
      */
     public void handleScroll(ScrollEvent e) {
         double delta = e.getDeltaY();
         if (Math.abs(delta) > 0.001) {
             double currentDist = Math.abs(cameraDistance.getZ());
             double zoomFactor = 0.025 * (currentDist / 15.0);
-            double newZ = cameraDistance.getZ() + (delta * zoomFactor);
-            // Begrenzung zwischen 1m und 150m
-            cameraDistance.setZ(Math.max(-150.0, Math.min(-1.0, newZ)));
+            double targetDist = currentDist - (delta * zoomFactor);
+
+            double viewW = 0.0;
+            double viewH = 0.0;
+            if (e.getSource() instanceof Node n) {
+                viewW = n.getLayoutBounds().getWidth();
+                viewH = n.getLayoutBounds().getHeight();
+            }
+
+            zoomTo(targetDist, e.getX(), e.getY(), viewW, viewH);
         }
     }
 
     /**
-     * Natives Touchpad Pinch-to-Zoom.
+     * Natives Touchpad Pinch-to-Zoom zur Cursor-Position.
      */
     public void handleZoom(ZoomEvent e) {
         double factor = e.getZoomFactor();
         if (factor > 0.0) {
-            double newZ = cameraDistance.getZ() / factor;
-            cameraDistance.setZ(Math.max(-150.0, Math.min(-1.0, newZ)));
+            double currentDist = Math.abs(cameraDistance.getZ());
+            double targetDist = currentDist / factor;
+
+            double viewW = 0.0;
+            double viewH = 0.0;
+            if (e.getSource() instanceof Node n) {
+                viewW = n.getLayoutBounds().getWidth();
+                viewH = n.getLayoutBounds().getHeight();
+            }
+
+            zoomTo(targetDist, e.getX(), e.getY(), viewW, viewH);
         }
         e.consume();
     }
 
     public void zoomIn() {
-        double current = cameraDistance.getZ();
-        cameraDistance.setZ(Math.min(-1.0, current * 0.85));
+        double currentDist = Math.abs(cameraDistance.getZ());
+        zoomTo(currentDist * 0.85, 0, 0, 0, 0);
     }
 
     public void zoomOut() {
-        double current = cameraDistance.getZ();
-        cameraDistance.setZ(Math.max(-150.0, current * 1.15));
+        double currentDist = Math.abs(cameraDistance.getZ());
+        zoomTo(currentDist * 1.15, 0, 0, 0, 0);
     }
 
     public boolean isForcePanMode() {

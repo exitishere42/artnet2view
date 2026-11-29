@@ -192,4 +192,68 @@ class OrbitCameraControllerTest {
         assertThat(controller.getYaw()).isEqualTo(0.0);
         assertThat(controller.getPitch()).isEqualTo(-25.0);
     }
+
+    @Test
+    @DisplayName("Zooming to mouse pointer shifts pivot towards cursor position when zooming in")
+    void testZoomToMousePointerWhenZoomingIn() {
+        PerspectiveCamera camera = new PerspectiveCamera(true);
+        OrbitCameraController controller = new OrbitCameraController(camera);
+        controller.setFrontView(); // yaw = 0, pitch = 0, pivot = (0,0,0)
+
+        double initialDist = controller.getDistance(); // 15.0
+        double viewW = 800.0;
+        double viewH = 600.0;
+        double mouseX = 600.0; // Right of center (center is 400)
+        double mouseY = 150.0; // Above center (center is 300)
+
+        controller.zoomTo(initialDist * 0.5, mouseX, mouseY, viewW, viewH);
+
+        assertThat(controller.getDistance()).isEqualTo(initialDist * 0.5);
+        // Mouse is to the right -> pivotX should move to the right (> 0)
+        assertThat(controller.getPivotX()).isGreaterThan(0.0);
+        // Mouse is upwards -> in JavaFX, upwards is negative Y -> pivotY should be < 0
+        assertThat(controller.getPivotY()).isLessThan(0.0);
+    }
+
+    @Test
+    @DisplayName("Zooming at exact screen center leaves pivot untouched")
+    void testZoomToCenterKeepsPivotUnchanged() {
+        PerspectiveCamera camera = new PerspectiveCamera(true);
+        OrbitCameraController controller = new OrbitCameraController(camera);
+        controller.setFrontView();
+
+        double initialDist = controller.getDistance();
+        double viewW = 800.0;
+        double viewH = 600.0;
+        double mouseX = 400.0; // Exact center
+        double mouseY = 300.0; // Exact center
+
+        controller.zoomTo(initialDist * 0.5, mouseX, mouseY, viewW, viewH);
+
+        assertThat(controller.getDistance()).isEqualTo(initialDist * 0.5);
+        assertThat(controller.getPivotX()).isEqualTo(0.0);
+        assertThat(controller.getPivotY()).isEqualTo(0.0);
+        assertThat(controller.getPivotZ()).isEqualTo(0.0);
+    }
+
+    @Test
+    @DisplayName("Zooming out shifts pivot away from cursor to preserve cursor-relative anchor")
+    void testZoomToMousePointerWhenZoomingOut() {
+        PerspectiveCamera camera = new PerspectiveCamera(true);
+        OrbitCameraController controller = new OrbitCameraController(camera);
+        controller.setFrontView();
+
+        double initialDist = controller.getDistance();
+        double viewW = 800.0;
+        double viewH = 600.0;
+        double mouseX = 600.0; // Right
+        double mouseY = 150.0; // Up
+
+        controller.zoomTo(initialDist * 1.5, mouseX, mouseY, viewW, viewH);
+
+        assertThat(controller.getDistance()).isEqualTo(initialDist * 1.5);
+        // When zooming out, pivot moves away from cursor
+        assertThat(controller.getPivotX()).isLessThan(0.0);
+        assertThat(controller.getPivotY()).isGreaterThan(0.0);
+    }
 }
