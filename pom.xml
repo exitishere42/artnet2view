@@ -7,7 +7,7 @@
 
     <groupId>de.exit</groupId>
     <artifactId>artnet2view</artifactId>
-    <version>0.10.0</version>
+    <version>0.11.0-SNAPSHOT</version>
     <packaging>jar</packaging>
 
     <name>artnet2view</name>
@@ -22,6 +22,19 @@
         <main.class>de.exit.artnet2view.Main</main.class>
         <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
     </properties>
+
+    <distributionManagement>
+        <repository>
+            <id>maven-root1-de-releases</id>
+            <name>root1.de Releases</name>
+            <url>https://maven.root1.de/releases</url>
+        </repository>
+        <snapshotRepository>
+            <id>maven-root1-de-snapshots</id>
+            <name>root1.de Snapshots</name>
+            <url>https://maven.root1.de/snapshots</url>
+        </snapshotRepository>
+    </distributionManagement>
 
     <dependencies>
         <!-- JavaFX Controls (Cross-Platform) -->
@@ -220,6 +233,46 @@
                                     </excludes>
                                 </filter>
                             </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Attach Source Jar -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-source-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>attach-sources</id>
+                        <goals>
+                            <goal>jar-no-fork</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Attach CHANGELOG.md as classifier: changelog, type: md -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <version>3.6.0</version>
+                <executions>
+                    <execution>
+                        <id>attach-changelog</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>attach-artifact</goal>
+                        </goals>
+                        <configuration>
+                            <artifacts>
+                                <artifact>
+                                    <file>${project.basedir}/CHANGELOG.md</file>
+                                    <type>md</type>
+                                    <classifier>changelog</classifier>
+                                </artifact>
+                            </artifacts>
                         </configuration>
                     </execution>
                 </executions>

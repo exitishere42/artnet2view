@@ -1,5 +1,6 @@
 package de.exit.artnet2view.ui.dialog;
 
+import de.exit.artnet2view.core.model.UpdateChannel;
 import de.exit.artnet2view.service.UpdateService;
 import de.exit.artnet2view.ui.components.MarkdownView;
 import de.exit.artnet2view.ui.theme.LucideIcon;
@@ -16,24 +17,35 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 
 import java.awt.Desktop;
 import java.net.URI;
 import java.util.function.Consumer;
 
 /**
- * In-App Modal Dialog für das Prüfen und Einspielen von Software-Updates.
- * Asynchrones Prüfen offizieller GitHub-Releases und nahtloses In-App-Update.
+ * In-App Modal Dialog für das Prüfen und Einspielen von Software-Updates in artnet2view.
+ * <p>
+ * Erlaubt das Umschalten zwischen stabilen Releases und Entwicklungs-Snapshots,
+ * prüft primär das Maven-Repository auf maven.root1.de und zeigt Markdown-Changelogs
+ * sowie Build-Zeitstempel an.
+ * </p>
  */
 public class AboutUpdateDialog extends VBox {
 
     private final Runnable closeCallback;
 
+    private UpdateChannel currentChannel;
     private Label lblTitle;
+    private Label lblChannel;
+    private Button btnChannelRelease;
+    private Button btnChannelSnapshot;
     private Label lblCurTitle;
     private Label lblLatTitle;
     private Label lblCurrentVersion;
+    private Label lblCurrentTimestamp;
     private Label lblLatestVersion;
+    private Label lblLatestTimestamp;
     private Label lblStatus;
     private ProgressIndicator spinner;
     private MarkdownView markdownChangelog;
@@ -49,12 +61,13 @@ public class AboutUpdateDialog extends VBox {
     private boolean isError = false;
 
     /**
-     * Erstellt den Update-Dialog und startet sofort eine asynchrone Prüfung gegen GitHub.
+     * Erstellt den Update-Dialog.
      *
      * @param closeCallback Callback beim Schließen des Overlays
      */
     public AboutUpdateDialog(Runnable closeCallback) {
         this.closeCallback = closeCallback != null ? closeCallback : () -> {};
+        this.currentChannel = UpdateService.isSnapshot() ? UpdateChannel.SNAPSHOT : UpdateChannel.RELEASE;
 
         getStyleClass().add("settings-dialog-card");
         setMinWidth(520);
@@ -85,16 +98,19 @@ public class AboutUpdateDialog extends VBox {
         // 1. Header (Icon, Titel, roter Schließen-Button)
         HBox header = buildHeader();
 
-        // 2. Versions-Kachel (Installiert vs. Neueste Version)
+        // 2. Kanal-Umschalter (Release vs. Snapshot)
+        HBox channelCard = buildChannelCard();
+
+        // 3. Versions-Kachel (Installiert vs. Neueste Version)
         HBox versionCard = buildVersionCard();
 
-        // 3. Status & Update-Bereich
+        // 4. Status & Update-Bereich
         VBox statusCard = buildStatusCard();
 
-        // 4. Footer (GitHub Link & Schließen)
+        // 5. Footer (GitHub Link & Schließen)
         HBox footer = buildFooter();
 
-        getChildren().addAll(header, versionCard, statusCard, footer);
+        getChildren().addAll(header, channelCard, versionCard, statusCard, footer);
     }
 
     private HBox buildHeader() {
@@ -102,7 +118,7 @@ public class AboutUpdateDialog extends VBox {
         header.setAlignment(Pos.CENTER_LEFT);
         header.getStyleClass().add("settings-dialog-header");
 
-        Node iconLogo = LucideIcon.create(LucideIcon.ARROW_UP_CIRCLE, 20, "#38BDF8");
+        Node iconLogo = new LucideIcon("arrow-up-circle", 20, Color.web("#38BDF8"));
         this.lblTitle = new Label("Software-Updates");
         lblTitle.getStyleClass().add("settings-dialog-title");
 
@@ -111,12 +127,65 @@ public class AboutUpdateDialog extends VBox {
 
         this.btnClose = new Button();
         btnClose.getStyleClass().add("modal-close-btn");
-        Node closeIcon = LucideIcon.create(LucideIcon.X, 14, "#EF4444");
+        Node closeIcon = new LucideIcon("x", 14, Color.web("#EF4444"));
         btnClose.setGraphic(closeIcon);
         btnClose.setOnAction(e -> close());
 
         header.getChildren().addAll(iconLogo, lblTitle, spacer, btnClose);
         return header;
+    }
+
+    private HBox buildChannelCard() {
+        HBox channelCard = new HBox(12);
+        channelCard.setAlignment(Pos.CENTER_LEFT);
+        channelCard.setPadding(new Insets(10, 16, 10, 16));
+        channelCard.setStyle("-fx-background-color: #18181B; -fx-border-color: #27272A; -fx-border-width: 1px; -fx-background-radius: 4px; -fx-border-radius: 4px;");
+
+        this.lblChannel = new Label("Update-Kanal");
+        lblChannel.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-font-weight: bold;");
+
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+
+        HBox toggleGroup = new HBox(0);
+        toggleGroup.setAlignment(Pos.CENTER_RIGHT);
+
+        this.btnChannelRelease = new Button("Release");
+        this.btnChannelSnapshot = new Button("Snapshot");
+
+        btnChannelRelease.setOnAction(e -> selectChannel(UpdateChannel.RELEASE));
+        btnChannelSnapshot.setOnAction(e -> selectChannel(UpdateChannel.SNAPSHOT));
+
+        toggleGroup.getChildren().addAll(btnChannelRelease, btnChannelSnapshot);
+        updateChannelToggleStyles();
+
+        channelCard.getChildren().addAll(lblChannel, spacer, toggleGroup);
+        return channelCard;
+    }
+
+    private void updateChannelToggleStyles() {
+        String activeLeft = "-fx-background-color: #38BDF8; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-font-size: 11px; -fx-background-radius: 4px 0 0 4px; -fx-border-color: #38BDF8; -fx-border-radius: 4px 0 0 4px; -fx-padding: 5 14; -fx-cursor: hand;";
+        String inactiveLeft = "-fx-background-color: #27272A; -fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-background-radius: 4px 0 0 4px; -fx-border-color: #3F3F46; -fx-border-radius: 4px 0 0 4px; -fx-padding: 5 14; -fx-cursor: hand;";
+
+        String activeRight = "-fx-background-color: #38BDF8; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-font-size: 11px; -fx-background-radius: 0 4px 4px 0; -fx-border-color: #38BDF8; -fx-border-radius: 0 4px 4px 0; -fx-padding: 5 14; -fx-cursor: hand;";
+        String inactiveRight = "-fx-background-color: #27272A; -fx-text-fill: #9CA3AF; -fx-font-size: 11px; -fx-background-radius: 0 4px 4px 0; -fx-border-color: #3F3F46; -fx-border-radius: 0 4px 4px 0; -fx-padding: 5 14; -fx-cursor: hand;";
+
+        if (currentChannel == UpdateChannel.RELEASE) {
+            btnChannelRelease.setStyle(activeLeft);
+            btnChannelSnapshot.setStyle(inactiveRight);
+        } else {
+            btnChannelRelease.setStyle(inactiveLeft);
+            btnChannelSnapshot.setStyle(activeRight);
+        }
+    }
+
+    private void selectChannel(UpdateChannel newChannel) {
+        if (newChannel == null || newChannel == this.currentChannel) {
+            return;
+        }
+        this.currentChannel = newChannel;
+        updateChannelToggleStyles();
+        checkForUpdates();
     }
 
     private HBox buildVersionCard() {
@@ -131,19 +200,36 @@ public class AboutUpdateDialog extends VBox {
         lblCurTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
         this.lblCurrentVersion = new Label("v" + UpdateService.CURRENT_VERSION);
         lblCurrentVersion.setStyle("-fx-text-fill: #F3F4F6; -fx-font-size: 14px; -fx-font-weight: bold;");
-        curBox.getChildren().addAll(lblCurTitle, lblCurrentVersion);
+
+        this.lblCurrentTimestamp = new Label();
+        lblCurrentTimestamp.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px;");
+        String localTs = UpdateService.formatDisplayTimestamp(UpdateService.BUILD_TIMESTAMP);
+        if (!localTs.isEmpty()) {
+            lblCurrentTimestamp.setText("Build: " + localTs);
+            lblCurrentTimestamp.setVisible(true);
+            lblCurrentTimestamp.setManaged(true);
+        } else {
+            lblCurrentTimestamp.setVisible(false);
+            lblCurrentTimestamp.setManaged(false);
+        }
+        curBox.getChildren().addAll(lblCurTitle, lblCurrentVersion, lblCurrentTimestamp);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
 
-        // Neueste Version auf GitHub
+        // Neueste Version auf Maven / GitHub
         VBox latBox = new VBox(2);
         latBox.setAlignment(Pos.CENTER_RIGHT);
-        this.lblLatTitle = new Label("NEUESTE VERSION");
+        this.lblLatTitle = new Label(currentChannel == UpdateChannel.SNAPSHOT ? "NEUESTER SNAPSHOT" : "NEUESTE VERSION");
         lblLatTitle.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px; -fx-font-weight: bold;");
         this.lblLatestVersion = new Label("Prüfe...");
         lblLatestVersion.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 14px; -fx-font-weight: bold;");
-        latBox.getChildren().addAll(lblLatTitle, lblLatestVersion);
+
+        this.lblLatestTimestamp = new Label();
+        lblLatestTimestamp.setStyle("-fx-text-fill: #9CA3AF; -fx-font-size: 10px;");
+        lblLatestTimestamp.setVisible(false);
+        lblLatestTimestamp.setManaged(false);
+        latBox.getChildren().addAll(lblLatTitle, lblLatestVersion, lblLatestTimestamp);
 
         versionCard.getChildren().addAll(curBox, spacer, latBox);
         return versionCard;
@@ -201,7 +287,7 @@ public class AboutUpdateDialog extends VBox {
 
         Button btnGithub = new Button("GitHub");
         btnGithub.getStyleClass().add("patch-cancel-btn");
-        btnGithub.setGraphic(LucideIcon.create(LucideIcon.EXTERNAL_LINK, 13, "#9CA3AF"));
+        btnGithub.setGraphic(new LucideIcon("external-link", 13, Color.web("#9CA3AF")));
         btnGithub.setOnAction(e -> openUrl(UpdateService.REPO_URL));
 
         Region spacer = new Region();
@@ -223,7 +309,10 @@ public class AboutUpdateDialog extends VBox {
         lblStatus.setText("Prüfe auf Updates...");
         lblStatus.setStyle("-fx-text-fill: #F3F4F6; -fx-font-size: 12px;");
         lblLatestVersion.setText("Prüfe...");
-        lblLatTitle.setText("NEUESTE VERSION");
+        lblLatestTimestamp.setText("");
+        lblLatestTimestamp.setVisible(false);
+        lblLatestTimestamp.setManaged(false);
+        lblLatTitle.setText(currentChannel == UpdateChannel.SNAPSHOT ? "NEUESTER SNAPSHOT" : "NEUESTE VERSION");
         markdownChangelog.setVisible(false);
         markdownChangelog.setManaged(false);
         progressBar.setVisible(false);
@@ -232,7 +321,7 @@ public class AboutUpdateDialog extends VBox {
         lblProgressDetail.setManaged(false);
         actionButtonBox.getChildren().clear();
 
-        UpdateService.checkLatestRelease()
+        UpdateService.checkLatestRelease(currentChannel)
                 .thenAccept(release -> Platform.runLater(() -> applyReleaseResult(release)))
                 .exceptionally(ex -> {
                     Platform.runLater(() -> applyErrorResult(ex.getMessage()));
@@ -247,11 +336,41 @@ public class AboutUpdateDialog extends VBox {
         spinner.setVisible(false);
         spinner.setManaged(false);
 
-        lblLatestVersion.setText(release.tagName());
-        lblLatTitle.setText("NEUESTE VERSION");
+        String ts = UpdateService.formatDisplayTimestamp(release.publishedAt());
+
+        if (release.channel() == UpdateChannel.SNAPSHOT) {
+            lblLatTitle.setText("NEUESTER SNAPSHOT");
+            lblLatestVersion.setText(release.tagName());
+            if (!ts.isEmpty()) {
+                lblLatestTimestamp.setText("Build: " + ts);
+                lblLatestTimestamp.setVisible(true);
+                lblLatestTimestamp.setManaged(true);
+            } else {
+                lblLatestTimestamp.setVisible(false);
+                lblLatestTimestamp.setManaged(false);
+            }
+        } else {
+            lblLatTitle.setText("NEUESTE VERSION");
+            String tag = release.tagName();
+            lblLatestVersion.setText(tag.startsWith("v") ? tag : "v" + tag);
+            if (!ts.isEmpty()) {
+                lblLatestTimestamp.setText("Release: " + ts);
+                lblLatestTimestamp.setVisible(true);
+                lblLatestTimestamp.setManaged(true);
+            } else {
+                lblLatestTimestamp.setVisible(false);
+                lblLatestTimestamp.setManaged(false);
+            }
+        }
 
         if (release.isNewer()) {
-            lblStatus.setText("Neue Version verfügbar: " + release.tagName());
+            if (release.channel() == UpdateChannel.RELEASE && UpdateService.isSnapshot()) {
+                lblStatus.setText("Wechsel auf Release: " + release.tagName());
+            } else if (release.channel() == UpdateChannel.SNAPSHOT && !UpdateService.isSnapshot()) {
+                lblStatus.setText("Wechsel auf Snapshot" + (!ts.isEmpty() ? " (" + ts + ")" : ""));
+            } else {
+                lblStatus.setText("Update verfügbar: " + release.tagName() + (!ts.isEmpty() ? " (" + ts + ")" : ""));
+            }
             lblStatus.setStyle("-fx-text-fill: #38BDF8; -fx-font-size: 12px; -fx-font-weight: bold;");
 
             if (release.body() != null && !release.body().isBlank()) {
@@ -260,9 +379,17 @@ public class AboutUpdateDialog extends VBox {
                 markdownChangelog.setManaged(true);
             }
 
-            this.btnUpdate = new Button("Jetzt aktualisieren");
+            String btnText;
+            if (release.channel() == UpdateChannel.RELEASE && UpdateService.isSnapshot()) {
+                btnText = "Auf Release wechseln";
+            } else if (release.channel() == UpdateChannel.SNAPSHOT && !UpdateService.isSnapshot()) {
+                btnText = "Auf Snapshot wechseln";
+            } else {
+                btnText = "Jetzt aktualisieren";
+            }
+            this.btnUpdate = new Button(btnText);
             btnUpdate.setStyle("-fx-background-color: #38BDF8; -fx-text-fill: #0F172A; -fx-font-weight: bold; -fx-background-radius: 4px; -fx-padding: 6 12; -fx-cursor: hand;");
-            btnUpdate.setGraphic(LucideIcon.create(LucideIcon.DOWNLOAD, 14, "#0F172A"));
+            btnUpdate.setGraphic(new LucideIcon("download", 14, Color.web("#0F172A")));
 
             btnUpdate.setOnAction(e -> {
                 btnUpdate.setDisable(true);
@@ -293,13 +420,19 @@ public class AboutUpdateDialog extends VBox {
 
             actionButtonBox.getChildren().setAll(btnUpdate);
         } else {
-            lblStatus.setText("artnet2view ist auf dem neuesten Stand.");
+            lblStatus.setText("artnet2view ist auf dem neuesten Stand" + (!ts.isEmpty() ? " (Stand: " + ts + ")" : ""));
             lblStatus.setStyle("-fx-text-fill: #10B981; -fx-font-size: 12px; -fx-font-weight: bold;");
 
             this.btnRetry = new Button("Erneut prüfen");
             btnRetry.getStyleClass().add("patch-cancel-btn");
-            btnRetry.setGraphic(LucideIcon.create(LucideIcon.REFRESH_CW, 13, "#9CA3AF"));
+            btnRetry.setGraphic(new LucideIcon("refresh-cw", 13, Color.web("#9CA3AF")));
             btnRetry.setOnAction(e -> checkForUpdates());
+
+            if (release.body() != null && !release.body().isBlank()) {
+                markdownChangelog.setMarkdown(release.body());
+                markdownChangelog.setVisible(true);
+                markdownChangelog.setManaged(true);
+            }
 
             actionButtonBox.getChildren().setAll(btnRetry);
         }
@@ -311,12 +444,14 @@ public class AboutUpdateDialog extends VBox {
         spinner.setVisible(false);
         spinner.setManaged(false);
         lblLatestVersion.setText("Fehler");
-        lblStatus.setText("Update-Prüfung fehlgeschlagen. Keine Verbindung zu GitHub.");
+        lblLatestTimestamp.setVisible(false);
+        lblLatestTimestamp.setManaged(false);
+        lblStatus.setText("Update-Prüfung fehlgeschlagen.");
         lblStatus.setStyle("-fx-text-fill: #EF4444; -fx-font-size: 12px;");
 
         this.btnRetry = new Button("Erneut prüfen");
         btnRetry.getStyleClass().add("patch-cancel-btn");
-        btnRetry.setGraphic(LucideIcon.create(LucideIcon.REFRESH_CW, 13, "#9CA3AF"));
+        btnRetry.setGraphic(new LucideIcon("refresh-cw", 13, Color.web("#9CA3AF")));
         btnRetry.setOnAction(e -> checkForUpdates());
 
         actionButtonBox.getChildren().setAll(btnRetry);
@@ -342,8 +477,16 @@ public class AboutUpdateDialog extends VBox {
         return lblCurrentVersion;
     }
 
+    public Label getLblCurrentTimestamp() {
+        return lblCurrentTimestamp;
+    }
+
     public Label getLblLatestVersion() {
         return lblLatestVersion;
+    }
+
+    public Label getLblLatestTimestamp() {
+        return lblLatestTimestamp;
     }
 
     public Label getLblStatus() {
@@ -352,5 +495,17 @@ public class AboutUpdateDialog extends VBox {
 
     public Button getBtnClose() {
         return btnClose;
+    }
+
+    public UpdateChannel getCurrentChannel() {
+        return currentChannel;
+    }
+
+    public Button getBtnChannelRelease() {
+        return btnChannelRelease;
+    }
+
+    public Button getBtnChannelSnapshot() {
+        return btnChannelSnapshot;
     }
 }

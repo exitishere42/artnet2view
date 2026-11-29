@@ -65,3 +65,13 @@
 
 ## 6. Subagenten-Einsatz
 - Der Agent darf und soll Subagenten einsetzen (`core-backend`, `javafx-ui`, `ui-design`, `tdd-qa`), um Kernaufgaben fokussiert zu bearbeiten.
+
+---
+
+## 7. Schwesterprogramm-Architektur (`jdmx`)
+- **Beziehung:** `artnet2view` ist das direkte Schwesterprogramm von `jdmx` (`D:\programming\java\jdmx`).
+- **Einheitliches UI-Design:** `artnet2view` teilt dieselben UI-Paradigmen mit `jdmx` (Modern Studio Dark Theme, selbe Elevation-Surfaces, 4px Rounded Corners, 1px Divider `#27272A`, farbige Lucide-Icons, identische Typografie und konsistentes Komponentenlayout).
+- **Identisches Update- & Deployment-System:**
+  - Standardisierter `UpdateService` und `MavenMetadataParser`, der Releases und Snapshots primär über das Maven-Repository (`https://maven.root1.de`) abfragt und bei Bedarf auf die GitHub API zurückgreift.
+  - Snapshot-Deployments erfolgen über `mvn deploy -DskipTests` mit angehängter `CHANGELOG.md` (`classifier: changelog`, `type: md`) und Sources auf `https://maven.root1.de/snapshots`.
+  - Der In-App Update-Dialog (`AboutUpdateDialog`) besitzt zwingend denselben Aufbau: Umschalter zwischen Releases und Snapshots, Prüfung nach Build-Zeitstempeln (`isSnapshotNewer`) statt sturer Versionsstrings, transparente Anzeige der Build-Zeitstempel bei installierter und neuester Version sowie integrierter nativer Markdown-Changelog-Viewer (`MarkdownView`).

@@ -31,6 +31,10 @@ class AboutUpdateDialogTest {
 
         assertThat(dialog.getStyleClass()).contains("settings-dialog-card");
         assertThat(dialog.getLblCurrentVersion().getText()).contains(UpdateService.CURRENT_VERSION);
+        assertThat(dialog.getLblCurrentTimestamp()).isNotNull();
+        assertThat(dialog.getLblLatestTimestamp()).isNotNull();
+        assertThat(dialog.getBtnChannelRelease()).isNotNull();
+        assertThat(dialog.getBtnChannelSnapshot()).isNotNull();
         assertThat(dialog.getBtnClose()).isNotNull();
     }
 

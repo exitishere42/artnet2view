@@ -71,4 +71,36 @@ class UpdateServiceTest {
         assertThat(info.appImageFileName()).isEqualTo("artnet2view-x86_64.AppImage");
         assertThat(info.body()).contains("3D Gizmo");
     }
+
+    @Test
+    @DisplayName("Should parse and format timestamps from various sources")
+    void testTimestamps() {
+        java.time.Instant iso = UpdateService.parseTimestamp("2026-11-29T15:00:00Z");
+        assertThat(iso).isNotNull();
+
+        java.time.Instant mavenCompact = UpdateService.parseTimestamp("20261129150000");
+        assertThat(mavenCompact).isEqualTo(iso);
+
+        java.time.Instant mavenSnapshot = UpdateService.parseTimestamp("20261129.150000");
+        assertThat(mavenSnapshot).isEqualTo(iso);
+
+        assertThat(UpdateService.parseTimestamp(null)).isNull();
+        assertThat(UpdateService.parseTimestamp("")).isNull();
+
+        String formatted = UpdateService.formatDisplayTimestamp("20261129150000");
+        assertThat(formatted).matches("^\\d{2}\\.\\d{2}\\.\\d{4}, \\d{2}:\\d{2}$");
+    }
+
+    @Test
+    @DisplayName("Should detect newer snapshots based on build timestamps")
+    void testSnapshotUpdates() {
+        String older = "20261129140000";
+        String newer = "20261129143000";
+
+        assertThat(UpdateService.isSnapshotNewer(newer, older, "0.11.0-SNAPSHOT")).isTrue();
+        assertThat(UpdateService.isSnapshotNewer(older, newer, "0.11.0-SNAPSHOT")).isFalse();
+
+        // Release to Snapshot switch
+        assertThat(UpdateService.isSnapshotNewer(older, newer, "0.10.0")).isTrue();
+    }
 }

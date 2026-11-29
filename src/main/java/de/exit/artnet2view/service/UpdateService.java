@@ -3,6 +3,7 @@ package de.exit.artnet2view.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import de.exit.artnet2view.Main;
+import de.exit.artnet2view.core.model.UpdateChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,26 +17,108 @@ import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Properties;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
 /**
- * Automatischer GitHub Release-Update-Service für artnet2view.
- * Asynchrones Abrufen von GitHub-Metadaten für offizielle SemVer-Vollversionen
- * und nahtlose plattformübergreifende In-App-Updates (Windows &amp; Linux).
+ * Automatischer Update-Dienst für artnet2view.
+ * <p>
+ * Prüft primär das Maven-Repository auf {@code maven.root1.de} für Releases und Snapshots
+ * und nutzt die GitHub Releases API als nahtlosen Fallback.
+ * Ermöglicht In-App-Updates auf Windows und Linux.
+ * </p>
  */
 public class UpdateService {
 
     private static final Logger log = LoggerFactory.getLogger(UpdateService.class);
 
-    public static final String FALLBACK_VERSION = "0.10.0";
+    public static final String FALLBACK_VERSION = "0.11.0-SNAPSHOT";
     public static final String CURRENT_VERSION = resolveCurrentVersion();
     public static final String BUILD_TIMESTAMP = resolveBuildTimestamp();
 
     public static final String GITHUB_REPO = "exitishere42/artnet2view";
     public static final String API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/latest";
+    public static final String SNAPSHOT_TAG = "snapshot";
+    public static final String SNAPSHOT_API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/tags/" + SNAPSHOT_TAG;
     public static final String REPO_URL = "https://github.com/" + GITHUB_REPO;
+
+    public static final String MAVEN_RELEASES_URL = "https://maven.root1.de/releases";
+    public static final String MAVEN_SNAPSHOTS_URL = "https://maven.root1.de/snapshots";
+    public static final String MAVEN_GROUP_ID = "de.exit";
+    public static final String MAVEN_ARTIFACT_ID = "artnet2view";
+
+    private static final DateTimeFormatter MAVEN_LAST_UPDATED_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMMddHHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter MAVEN_SNAPSHOT_FORMAT =
+            DateTimeFormatter.ofPattern("yyyyMMdd.HHmmss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter STANDARD_DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneOffset.UTC);
+    private static final DateTimeFormatter DISPLAY_DATE_TIME_FORMAT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm").withZone(ZoneId.systemDefault());
+
+    /**
+     * Parst verschiedene Datums- und Zeitstempelformate (ISO-8601, Maven lastUpdated, Maven snapshot timestamp)
+     * in ein standardisiertes {@link Instant}.
+     *
+     * @param raw Roher Zeitstempel-String
+     * @return {@link Instant} oder {@code null}, wenn der Zeitstempel ungültig oder leer ist
+     */
+    public static Instant parseTimestamp(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.matches("^\\d{14}$")) {
+            try {
+                return Instant.from(MAVEN_LAST_UPDATED_FORMAT.parse(trimmed));
+            } catch (Exception ignored) {
+            }
+        }
+        if (trimmed.matches("^\\d{8}\\.\\d{6}$")) {
+            try {
+                return Instant.from(MAVEN_SNAPSHOT_FORMAT.parse(trimmed));
+            } catch (Exception ignored) {
+            }
+        }
+        try {
+            return Instant.parse(trimmed);
+        } catch (Exception ignored) {
+        }
+        if (trimmed.contains(" ") && trimmed.length() >= 19) {
+            try {
+                return Instant.from(STANDARD_DATE_TIME_FORMAT.parse(trimmed.substring(0, 19)));
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Formatiert einen beliebigen Zeitstempel in ein lesbares Anzeigeformat ("dd.MM.yyyy, HH:mm").
+     *
+     * @param raw Roher Zeitstempel-String
+     * @return Formatierter String oder leerer String bei ungültiger Eingabe
+     */
+    public static String formatDisplayTimestamp(String raw) {
+        Instant instant = parseTimestamp(raw);
+        if (instant == null) {
+            return "";
+        }
+        try {
+            return DISPLAY_DATE_TIME_FORMAT.format(instant);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    public static boolean isSnapshot() {
+        return CURRENT_VERSION != null && CURRENT_VERSION.toUpperCase().contains("SNAPSHOT");
+    }
 
     private static String resolveBuildTimestamp() {
         try (InputStream is = UpdateService.class.getResourceAsStream("/de/exit/artnet2view/version.properties")) {
@@ -85,48 +168,254 @@ public class UpdateService {
             String appImageDownloadUrl,
             String appImageFileName,
             long appImageSize,
-            String publishedAt
+            String publishedAt,
+            UpdateChannel channel
     ) {
         public ReleaseInfo(String tagName, String name, String body, String htmlUrl, boolean isNewer,
                            String jarDownloadUrl, String jarFileName, long jarSize,
                            String appImageDownloadUrl, String appImageFileName, long appImageSize) {
             this(tagName, name, body, htmlUrl, isNewer, jarDownloadUrl, jarFileName, jarSize,
-                    appImageDownloadUrl, appImageFileName, appImageSize, "");
+                    appImageDownloadUrl, appImageFileName, appImageSize, "", UpdateChannel.RELEASE);
         }
     }
 
     public static CompletableFuture<ReleaseInfo> checkLatestRelease() {
+        return checkLatestRelease(isSnapshot() ? UpdateChannel.SNAPSHOT : UpdateChannel.RELEASE);
+    }
+
+    public static CompletableFuture<ReleaseInfo> checkLatestRelease(UpdateChannel channel) {
+        final UpdateChannel targetChannel = channel != null ? channel : UpdateChannel.RELEASE;
+
         return CompletableFuture.supplyAsync(() -> {
             try {
-                HttpClient client = HttpClient.newBuilder()
-                        .connectTimeout(Duration.ofSeconds(6))
-                        .followRedirects(HttpClient.Redirect.NORMAL)
-                        .build();
+                ReleaseInfo mavenInfo = checkMavenRepository(targetChannel);
+                if (mavenInfo != null) {
+                    log.info("Update-Informationen erfolgreich vom Maven-Repository ({}) bezogen: {}", targetChannel, mavenInfo.tagName());
+                    return mavenInfo;
+                }
+            } catch (Exception e) {
+                log.debug("Maven-Repository Update-Abfrage nicht erfolgreich ({}): {}", targetChannel, e.getMessage());
+            }
 
+            return checkGitHubRelease(targetChannel);
+        });
+    }
+
+    public static ReleaseInfo checkMavenRepository(UpdateChannel targetChannel) {
+        HttpClient client = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofSeconds(4))
+                .followRedirects(HttpClient.Redirect.NORMAL)
+                .build();
+
+        String groupPath = MAVEN_GROUP_ID.replace('.', '/');
+
+        if (targetChannel == UpdateChannel.RELEASE) {
+            String metadataUrl = MAVEN_RELEASES_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/maven-metadata.xml";
+            try {
                 HttpRequest request = HttpRequest.newBuilder()
-                        .uri(URI.create(API_URL))
-                        .timeout(Duration.ofSeconds(10))
+                        .uri(URI.create(metadataUrl))
+                        .timeout(Duration.ofSeconds(6))
                         .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
-                        .header("Accept", "application/vnd.github.v3+json")
                         .GET()
                         .build();
 
                 HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-                if (response.statusCode() != 200) {
-                    throw new IllegalStateException("GitHub API Fehler: HTTP " + response.statusCode());
-                }
+                if (response.statusCode() == 200 && response.body() != null && !response.body().isBlank()) {
+                    MavenMetadataParser.ReleaseMetadata meta = MavenMetadataParser.parseReleaseMetadata(response.body());
+                    if (meta != null && meta.releaseVersion() != null && !meta.releaseVersion().isBlank()) {
+                        String relVer = meta.releaseVersion();
+                        boolean isNewer = isReleaseNewer(relVer, CURRENT_VERSION);
+                        String jarUrl = MavenMetadataParser.buildReleaseJarUrl(MAVEN_RELEASES_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, relVer);
+                        String jarName = MAVEN_ARTIFACT_ID + "-" + relVer + "-all.jar";
+                        String changelogUrl = MavenMetadataParser.buildReleaseChangelogUrl(MAVEN_RELEASES_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, relVer);
+                        String changelog = fetchChangelog(client, changelogUrl);
+                        String body = !changelog.isBlank() ? changelog : "Offizielles Release über maven.root1.de";
 
-                return parseReleaseJson(response.body(), CURRENT_VERSION);
+                        return new ReleaseInfo(
+                                relVer,
+                                "artnet2view v" + relVer,
+                                body,
+                                MAVEN_RELEASES_URL,
+                                isNewer,
+                                jarUrl,
+                                jarName,
+                                0,
+                                null,
+                                null,
+                                0,
+                                meta.lastUpdated(),
+                                UpdateChannel.RELEASE
+                        );
+                    }
+                }
             } catch (Exception e) {
-                log.warn("Konnte GitHub Releases nicht abrufen: {}", e.getMessage());
-                throw new RuntimeException(e);
+                log.debug("Konnte Release-Metadaten von maven.root1.de nicht laden: {}", e.getMessage());
             }
-        });
+        } else {
+            // SNAPSHOT-Kanal
+            String currentBaseVersion = CURRENT_VERSION != null && CURRENT_VERSION.contains("-SNAPSHOT")
+                    ? CURRENT_VERSION
+                    : CURRENT_VERSION + "-SNAPSHOT";
+
+            String targetSnapshotBaseVersion = currentBaseVersion;
+
+            String artifactSnapshotMetaUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/maven-metadata.xml";
+            try {
+                HttpRequest artRequest = HttpRequest.newBuilder()
+                        .uri(URI.create(artifactSnapshotMetaUrl))
+                        .timeout(Duration.ofSeconds(6))
+                        .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
+                        .GET()
+                        .build();
+
+                HttpResponse<String> artResponse = client.send(artRequest, HttpResponse.BodyHandlers.ofString());
+                if (artResponse.statusCode() == 200 && artResponse.body() != null && !artResponse.body().isBlank()) {
+                    MavenMetadataParser.ReleaseMetadata artMeta = MavenMetadataParser.parseReleaseMetadata(artResponse.body());
+                    if (artMeta != null && artMeta.versions() != null && !artMeta.versions().isEmpty()) {
+                        if (artMeta.versions().size() == 1) {
+                            targetSnapshotBaseVersion = artMeta.versions().get(0);
+                        } else {
+                            String newestVersion = artMeta.versions().get(artMeta.versions().size() - 1);
+                            Instant newestInstant = Instant.MIN;
+                            for (String v : artMeta.versions()) {
+                                try {
+                                    String vMetaUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/" + v + "/maven-metadata.xml";
+                                    HttpRequest vReq = HttpRequest.newBuilder()
+                                            .uri(URI.create(vMetaUrl))
+                                            .timeout(Duration.ofSeconds(4))
+                                            .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
+                                            .GET()
+                                            .build();
+                                    HttpResponse<String> vRes = client.send(vReq, HttpResponse.BodyHandlers.ofString());
+                                    if (vRes.statusCode() == 200 && vRes.body() != null) {
+                                        MavenMetadataParser.SnapshotMetadata sm = MavenMetadataParser.parseSnapshotMetadata(vRes.body());
+                                        if (sm != null && sm.lastUpdated() != null) {
+                                            Instant ts = parseTimestamp(sm.lastUpdated());
+                                            if (ts != null && ts.isAfter(newestInstant)) {
+                                                newestInstant = ts;
+                                                newestVersion = v;
+                                            }
+                                        }
+                                    }
+                                } catch (Exception ignored) {
+                                }
+                            }
+                            targetSnapshotBaseVersion = newestVersion;
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                log.debug("Konnte Artefakt-Level Metadaten nicht laden: {}", e.getMessage());
+            }
+
+            String snapshotMetadataUrl = MAVEN_SNAPSHOTS_URL + "/" + groupPath + "/" + MAVEN_ARTIFACT_ID + "/" + targetSnapshotBaseVersion + "/maven-metadata.xml";
+            try {
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(snapshotMetadataUrl))
+                        .timeout(Duration.ofSeconds(6))
+                        .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
+                        .GET()
+                        .build();
+
+                HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() == 200 && response.body() != null && !response.body().isBlank()) {
+                    MavenMetadataParser.SnapshotMetadata meta = MavenMetadataParser.parseSnapshotMetadata(response.body());
+                    if (meta != null && meta.allClassifierValue() != null && !meta.allClassifierValue().isBlank()) {
+                        String snapVal = meta.allClassifierValue();
+                        boolean isNewer = isSnapshotNewer(meta.lastUpdated(), BUILD_TIMESTAMP, meta.baseVersion(), CURRENT_VERSION);
+                        String jarUrl = MavenMetadataParser.buildSnapshotJarUrl(MAVEN_SNAPSHOTS_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, meta.baseVersion(), snapVal);
+                        String jarName = MAVEN_ARTIFACT_ID + "-" + snapVal + "-all.jar";
+
+                        String changelogVal = (meta.changelogClassifierValue() != null && !meta.changelogClassifierValue().isBlank())
+                                ? meta.changelogClassifierValue()
+                                : snapVal;
+                        String changelogUrl = MavenMetadataParser.buildSnapshotChangelogUrl(MAVEN_SNAPSHOTS_URL, MAVEN_GROUP_ID, MAVEN_ARTIFACT_ID, meta.baseVersion(), changelogVal);
+                        String changelog = fetchChangelog(client, changelogUrl);
+                        String body = !changelog.isBlank()
+                                ? changelog
+                                : "Entwicklungs-Snapshot über maven.root1.de (Build: " + meta.buildNumber() + ")";
+
+                        return new ReleaseInfo(
+                                meta.baseVersion(),
+                                "artnet2view " + meta.baseVersion() + " (Snapshot)",
+                                body,
+                                MAVEN_SNAPSHOTS_URL,
+                                isNewer,
+                                jarUrl,
+                                jarName,
+                                0,
+                                null,
+                                null,
+                                0,
+                                meta.lastUpdated(),
+                                UpdateChannel.SNAPSHOT
+                        );
+                    }
+                }
+            } catch (Exception e) {
+                log.debug("Konnte Snapshot-Metadaten von maven.root1.de nicht laden: {}", e.getMessage());
+            }
+        }
+        return null;
     }
 
-    public static ReleaseInfo parseReleaseJson(String jsonBody, String currentVersion) throws Exception {
+    public static String fetchChangelog(HttpClient client, String changelogUrl) {
+        if (client == null || changelogUrl == null || changelogUrl.isBlank()) {
+            return "";
+        }
+        try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(changelogUrl))
+                    .timeout(Duration.ofSeconds(4))
+                    .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200 && response.body() != null && !response.body().isBlank()) {
+                return response.body().trim();
+            }
+        } catch (Exception e) {
+            log.debug("Konnte Remote-Changelog nicht laden: {}", e.getMessage());
+        }
+        return "";
+    }
+
+    public static ReleaseInfo checkGitHubRelease(UpdateChannel targetChannel) {
+        final String endpoint = targetChannel == UpdateChannel.SNAPSHOT ? SNAPSHOT_API_URL : API_URL;
+        try {
+            HttpClient client = HttpClient.newBuilder()
+                    .connectTimeout(Duration.ofSeconds(6))
+                    .followRedirects(HttpClient.Redirect.NORMAL)
+                    .build();
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(endpoint))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("User-Agent", "artnet2view-updater/" + CURRENT_VERSION)
+                    .header("Accept", "application/vnd.github.v3+json")
+                    .GET()
+                    .build();
+
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new IllegalStateException("GitHub API Fehler (" + targetChannel + "): HTTP " + response.statusCode());
+            }
+
+            return parseReleaseJson(response.body(), CURRENT_VERSION, targetChannel);
+        } catch (Exception e) {
+            log.warn("Konnte GitHub Releases für Kanal {} nicht abrufen: {}", targetChannel, e.getMessage());
+            throw new RuntimeException(e);
+        }
+    }
+
+    public static ReleaseInfo parseReleaseJson(String json, String currentVersion) throws Exception {
+        return parseReleaseJson(json, currentVersion, UpdateChannel.RELEASE);
+    }
+
+    public static ReleaseInfo parseReleaseJson(String json, String currentVersion, UpdateChannel targetChannel) throws Exception {
         ObjectMapper mapper = new ObjectMapper();
-        JsonNode root = mapper.readTree(jsonBody);
+        JsonNode root = mapper.readTree(json);
 
         String tagName = root.path("tag_name").asText("");
         String name = root.path("name").asText(tagName);
@@ -161,7 +450,12 @@ public class UpdateService {
             }
         }
 
-        boolean isNewer = isReleaseNewer(tagName, currentVersion);
+        boolean isNewer;
+        if (targetChannel == UpdateChannel.SNAPSHOT) {
+            isNewer = isSnapshotNewer(publishedAt, BUILD_TIMESTAMP, currentVersion);
+        } else {
+            isNewer = isReleaseNewer(tagName, currentVersion);
+        }
 
         return new ReleaseInfo(
                 tagName,
@@ -175,20 +469,41 @@ public class UpdateService {
                 appImageUrl,
                 appImageName,
                 appImageSize,
-                publishedAt
+                publishedAt,
+                targetChannel
         );
     }
 
-    /**
-     * Prüft, ob das neueste stabile Release neuer ist als die installierte Version.
-     *
-     * @param latestTag      Neuestes Release-Tag auf GitHub (z. B. "v0.9.0")
-     * @param currentVersion Aktuell installierte Version (z. B. "0.8.0")
-     * @return true, wenn das Release neuer als die aktuelle Version ist
-     */
+    public static boolean isSnapshotNewer(String publishedAt, String localTimestamp, String currentVersion) {
+        return isSnapshotNewer(publishedAt, localTimestamp, null, currentVersion);
+    }
+
+    public static boolean isSnapshotNewer(String publishedAt, String localTimestamp, String remoteVersion, String currentVersion) {
+        if (currentVersion != null && !currentVersion.toUpperCase().contains("SNAPSHOT")) {
+            return true;
+        }
+
+        if (remoteVersion != null && isVersionNewer(remoteVersion, currentVersion)) {
+            return true;
+        }
+
+        Instant remoteTime = parseTimestamp(publishedAt);
+        Instant localTime = parseTimestamp(localTimestamp);
+
+        if (remoteTime != null && localTime != null) {
+            long secondsDiff = Duration.between(localTime, remoteTime).toSeconds();
+            return secondsDiff > 60;
+        }
+
+        return false;
+    }
+
     public static boolean isReleaseNewer(String latestTag, String currentVersion) {
-        if (latestTag == null || currentVersion == null) {
+        if (latestTag == null || latestTag.isBlank()) {
             return false;
+        }
+        if (currentVersion != null && currentVersion.toUpperCase().contains("SNAPSHOT")) {
+            return true;
         }
         return isVersionNewer(latestTag, currentVersion);
     }
@@ -284,7 +599,7 @@ public class UpdateService {
                 }
 
                 if (release.jarDownloadUrl() == null) {
-                    throw new IllegalStateException("Kein passendes Release-JAR in den GitHub Assets gefunden.");
+                    throw new IllegalStateException("Kein passendes Release-JAR in den Assets gefunden.");
                 }
 
                 statusCallback.accept("Lade Programmdatei herunter...");

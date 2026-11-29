@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to the artnet2view project will be documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+---
+
+## [0.11.0-SNAPSHOT] - unreleased
+
+### Added
+- **Maven Repository Integration**: Full deployment and distribution support for public Maven repository (`https://maven.root1.de`).
+- **In-App Maven & Timestamp Updater**: Dynamic resolution of releases and development snapshots with timestamp comparison and Markdown changelog viewer.
+- **Dual-Channel Update Selection**: In-app switching between stable Releases and rolling development Snapshots.
+
+---
+
+## [0.10.0] - 2026-11-29
+
+### Added
+- **CAD Camera Navigation**: Orbit, pan, and zoom camera navigation for complex 3D stage rigs.
+- **Selection Deletion**: Instant deletion of selected fixtures and trusses.
+- **Performance Optimization**: Zero-lag rendering for high-frequency Art-Net DMX streams.
