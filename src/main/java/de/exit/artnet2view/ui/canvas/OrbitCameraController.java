@@ -67,69 +67,6 @@ public class OrbitCameraController {
     public void handleMousePressed(MouseEvent e) {
         mouseAnchorX = e.getSceneX();
         mouseAnchorY = e.getSceneY();
-
-        // Prüfen, ob eine Orbit-Aktion initiiert wird (LMB oder RMB ohne Pan-Modus / Shift)
-        boolean isOrbitCandidate = !forcePanMode
-                && (e.getButton() == MouseButton.SECONDARY
-                || (e.getButton() == MouseButton.PRIMARY && !e.isShiftDown() && !e.isControlDown() && !e.isShortcutDown()));
-
-        if (isOrbitCandidate) {
-            updateOrbitPivotFromClick(e);
-        }
-    }
-
-    /**
-     * Ermittelt den 3D-Klickpunkt und setzt diesen als neuen Pivot-Punkt für die Orbit-Kamera,
-     * ohne dass es zu einem optischen Sprung der Kamera kommt (Zero-Jump Repivoting).
-     *
-     * @param e das auslösende MouseEvent
-     */
-    public void updateOrbitPivotFromClick(MouseEvent e) {
-        javafx.scene.input.PickResult pick = e.getPickResult();
-        if (pick != null && pick.getIntersectedNode() != null && !(pick.getIntersectedNode() instanceof javafx.scene.SubScene)) {
-            Point3D localHit = pick.getIntersectedPoint();
-            if (localHit != null) {
-                // Punkt in SubScene- bzw. Weltkoordinaten transformieren
-                Point3D worldHit = pick.getIntersectedNode().localToScene(localHit, false);
-                if (worldHit != null) {
-                    setOrbitPivot(worldHit);
-                    return;
-                }
-            }
-        }
-
-        // Fallback für Klick in den leeren Raum:
-        // Schnittpunkt des Strahls durch den Klickpunkt mit der aktuellen Kamera-Fokusebene berechnen
-        double viewW = 0.0;
-        double viewH = 0.0;
-        if (e.getSource() instanceof Node n) {
-            viewW = n.getLayoutBounds().getWidth();
-            viewH = n.getLayoutBounds().getHeight();
-        }
-
-        if (viewW > 0 && viewH > 0) {
-            double currentDist = Math.abs(cameraDistance.getZ());
-            double cx = viewW / 2.0;
-            double cy = viewH / 2.0;
-            double deltaScreenX = e.getX() - cx;
-            double deltaScreenY = e.getY() - cy;
-
-            double fovRad = Math.toRadians(camera.getFieldOfView());
-            double hWorld = 2.0 * currentDist * Math.tan(fovRad / 2.0);
-            double scale = hWorld / viewH;
-
-            Point3D ptCam = new Point3D(cameraDistance.getX() + deltaScreenX * scale,
-                    cameraDistance.getY() + deltaScreenY * scale,
-                    0);
-            Point3D ptWorld = rotateY.deltaTransform(rotateX.deltaTransform(ptCam));
-            Point3D rayHitPoint = new Point3D(
-                    pivotTranslate.getX() + ptWorld.getX(),
-                    pivotTranslate.getY() + ptWorld.getY(),
-                    pivotTranslate.getZ() + ptWorld.getZ()
-            );
-
-            setOrbitPivot(rayHitPoint);
-        }
     }
 
     public void handleMouseDragged(MouseEvent e) {
@@ -221,9 +158,6 @@ public class OrbitCameraController {
             }
         }
 
-        double r = newDist / oldDist;
-        cameraDistance.setX(cameraDistance.getX() * r);
-        cameraDistance.setY(cameraDistance.getY() * r);
         cameraDistance.setZ(-newDist);
     }
 
@@ -287,59 +221,12 @@ public class OrbitCameraController {
         this.forcePanMode = forcePanMode;
     }
 
-    /**
-     * Berechnet die aktuelle 3D-Weltposition der Kamera anhand der Transformationskette
-     * (Pivot-Translation -> Yaw-Rotation -> Pitch-Rotation -> Distanz-Translation).
-     *
-     * @return die absolute Weltkoordinate der Kamera als {@link Point3D}
-     */
-    public Point3D getCameraPosition() {
-        Point3D offsetInWorld = rotateY.deltaTransform(rotateX.deltaTransform(
-                new Point3D(cameraDistance.getX(), cameraDistance.getY(), cameraDistance.getZ())
-        ));
-        return new Point3D(
-                pivotTranslate.getX() + offsetInWorld.getX(),
-                pivotTranslate.getY() + offsetInWorld.getY(),
-                pivotTranslate.getZ() + offsetInWorld.getZ()
-        );
-    }
-
-    /**
-     * Setzt den Drehpunkt (Orbit-Pivot) auf eine neue Koordinate, ohne dass die Kamera
-     * optisch im Viewport springt (Zero-Jump Repivoting).
-     * Der interne Distanzvektor der Kamera wird exakt so angepasst, dass die absolute
-     * Weltposition der Kamera identisch bleibt.
-     *
-     * @param newPivot der neue Drehpunkt im 3D-Raum
-     */
-    public void setOrbitPivot(Point3D newPivot) {
-        if (newPivot == null) {
-            return;
-        }
-        Point3D currentCamPos = getCameraPosition();
-        Point3D vWorld = currentCamPos.subtract(newPivot);
-
-        Rotate invY = new Rotate(-rotateY.getAngle(), Rotate.Y_AXIS);
-        Rotate invX = new Rotate(-rotateX.getAngle(), Rotate.X_AXIS);
-        Point3D vCam = invX.deltaTransform(invY.deltaTransform(vWorld));
-
-        pivotTranslate.setX(newPivot.getX());
-        pivotTranslate.setY(newPivot.getY());
-        pivotTranslate.setZ(newPivot.getZ());
-
-        cameraDistance.setX(vCam.getX());
-        cameraDistance.setY(vCam.getY());
-        cameraDistance.setZ(vCam.getZ());
-    }
-
     public void resetView() {
         pivotTranslate.setX(0);
         pivotTranslate.setY(0);
         pivotTranslate.setZ(0);
         rotateY.setAngle(DEFAULT_YAW);
         rotateX.setAngle(DEFAULT_PITCH);
-        cameraDistance.setX(0);
-        cameraDistance.setY(0);
         cameraDistance.setZ(-DEFAULT_DISTANCE);
     }
 
@@ -349,8 +236,6 @@ public class OrbitCameraController {
         pivotTranslate.setZ(0);
         rotateY.setAngle(0);
         rotateX.setAngle(-89.0);
-        cameraDistance.setX(0);
-        cameraDistance.setY(0);
     }
 
     public void setFrontView() {
@@ -359,8 +244,6 @@ public class OrbitCameraController {
         pivotTranslate.setZ(0);
         rotateY.setAngle(0);
         rotateX.setAngle(0);
-        cameraDistance.setX(0);
-        cameraDistance.setY(0);
     }
 
     public void setSideView() {
@@ -369,8 +252,6 @@ public class OrbitCameraController {
         pivotTranslate.setZ(0);
         rotateY.setAngle(90.0);
         rotateX.setAngle(0);
-        cameraDistance.setX(0);
-        cameraDistance.setY(0);
     }
 
     public PerspectiveCamera getCamera() {

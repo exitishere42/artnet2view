@@ -10,7 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **CAD Zoom to Mouse Cursor**: Smooth zooming directly anchors the 3D focus plane under the mouse cursor.
-- **Orbit around Click Point & Cursor**: Orbiting with LMB/RMB pivots directly around the clicked 3D object or raycast hit point with zero-jump repivoting.
+
+### Changed
+- **Classic CAD Orbit Navigation**: Preserved standard central CAD viewport orbit navigation.
 
 ---
 

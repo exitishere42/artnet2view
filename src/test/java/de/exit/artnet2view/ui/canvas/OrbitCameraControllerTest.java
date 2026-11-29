@@ -256,46 +256,4 @@ class OrbitCameraControllerTest {
         assertThat(controller.getPivotX()).isLessThan(0.0);
         assertThat(controller.getPivotY()).isGreaterThan(0.0);
     }
-
-    @Test
-    @DisplayName("Setting orbit pivot preserves exact camera world position without any visual jump")
-    void shouldSetOrbitPivotWithoutChangingCameraWorldPosition() {
-        PerspectiveCamera camera = new PerspectiveCamera(true);
-        OrbitCameraController controller = new OrbitCameraController(camera);
-        controller.resetView(); // yaw = 0, pitch = -25, pivot = (0,0,0), dist = 15
-
-        javafx.geometry.Point3D originalCamPos = controller.getCameraPosition();
-
-        // Click a point on a fixture at (3.0, 1.5, -2.0)
-        javafx.geometry.Point3D clickedPoint = new javafx.geometry.Point3D(3.0, 1.5, -2.0);
-        controller.setOrbitPivot(clickedPoint);
-
-        // Pivot must now be the clicked point
-        assertThat(controller.getPivotX()).isCloseTo(3.0, org.assertj.core.data.Offset.offset(0.001));
-        assertThat(controller.getPivotY()).isCloseTo(1.5, org.assertj.core.data.Offset.offset(0.001));
-        assertThat(controller.getPivotZ()).isCloseTo(-2.0, org.assertj.core.data.Offset.offset(0.001));
-
-        // Camera world position must remain exactly identical
-        javafx.geometry.Point3D newCamPos = controller.getCameraPosition();
-        assertThat(newCamPos.getX()).isCloseTo(originalCamPos.getX(), org.assertj.core.data.Offset.offset(0.001));
-        assertThat(newCamPos.getY()).isCloseTo(originalCamPos.getY(), org.assertj.core.data.Offset.offset(0.001));
-        assertThat(newCamPos.getZ()).isCloseTo(originalCamPos.getZ(), org.assertj.core.data.Offset.offset(0.001));
-    }
-
-    @Test
-    @DisplayName("Resetting view restores all pivot and camera distance offsets")
-    void testResetViewClearsAllOffsets() {
-        PerspectiveCamera camera = new PerspectiveCamera(true);
-        OrbitCameraController controller = new OrbitCameraController(camera);
-        controller.setOrbitPivot(new javafx.geometry.Point3D(5.0, 2.0, -10.0));
-
-        controller.resetView();
-
-        assertThat(controller.getPivotX()).isEqualTo(0.0);
-        assertThat(controller.getPivotY()).isEqualTo(0.0);
-        assertThat(controller.getPivotZ()).isEqualTo(0.0);
-        assertThat(controller.getDistance()).isEqualTo(15.0);
-        assertThat(controller.getYaw()).isEqualTo(0.0);
-        assertThat(controller.getPitch()).isEqualTo(-25.0);
-    }
 }
