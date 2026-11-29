@@ -223,6 +223,89 @@ public class RigService {
         selectedFixtureProperty.set(selectedFixtures.isEmpty() ? null : selectedFixtures.get(selectedFixtures.size() - 1));
     }
 
+    /**
+     * Translates all currently selected fixtures by a relative 3D delta.
+     *
+     * @param deltaX delta along the X axis
+     * @param deltaY delta along the Y axis
+     * @param deltaZ delta along the Z axis
+     */
+    public void translateSelectedFixtures(double deltaX, double deltaY, double deltaZ) {
+        if (selectedFixtures.isEmpty() || (deltaX == 0.0 && deltaY == 0.0 && deltaZ == 0.0)) {
+            return;
+        }
+        List<Fixture> toUpdate = List.copyOf(selectedFixtures);
+        for (Fixture f : toUpdate) {
+            Transform3D t = f.transform();
+            Transform3D newTransform = t.withPosition(t.x() + deltaX, t.y() + deltaY, t.z() + deltaZ);
+            updateFixture(f, f.withTransform(newTransform));
+        }
+    }
+
+    /**
+     * Sets the orientation (pitch, yaw, roll) synchronously on all currently selected fixtures.
+     *
+     * @param pitch pitch angle in degrees
+     * @param yaw   yaw (pan) angle in degrees
+     * @param roll  roll angle in degrees
+     */
+    public void setSelectedFixturesRotation(double pitch, double yaw, double roll) {
+        if (selectedFixtures.isEmpty()) {
+            return;
+        }
+        List<Fixture> toUpdate = List.copyOf(selectedFixtures);
+        for (Fixture f : toUpdate) {
+            Transform3D newTransform = f.transform().withRotation(pitch, yaw, roll);
+            updateFixture(f, f.withTransform(newTransform));
+        }
+    }
+
+    /**
+     * Sets the DMX universe for all currently selected fixtures.
+     *
+     * @param universe target DMX universe (0-15)
+     */
+    public void setSelectedFixturesUniverse(int universe) {
+        if (selectedFixtures.isEmpty()) {
+            return;
+        }
+        List<Fixture> toUpdate = List.copyOf(selectedFixtures);
+        for (Fixture f : toUpdate) {
+            Fixture updated = new Fixture(
+                    f.id(), f.name(), f.type(), universe,
+                    f.startChannel(), f.channelCount(), f.transform(),
+                    f.panInvert(), f.tiltInvert(), f.beamAngle(),
+                    f.dmxMode()
+            );
+            updateFixture(f, updated);
+        }
+    }
+
+    /**
+     * Updates pan and/or tilt inversion flags for all currently selected fixtures.
+     * Pass {@code null} to preserve the current value for an axis.
+     *
+     * @param panInvert  new pan invert flag or null to keep unchanged
+     * @param tiltInvert new tilt invert flag or null to keep unchanged
+     */
+    public void setSelectedFixturesInvert(Boolean panInvert, Boolean tiltInvert) {
+        if (selectedFixtures.isEmpty()) {
+            return;
+        }
+        List<Fixture> toUpdate = List.copyOf(selectedFixtures);
+        for (Fixture f : toUpdate) {
+            boolean pInv = panInvert != null ? panInvert : f.panInvert();
+            boolean tInv = tiltInvert != null ? tiltInvert : f.tiltInvert();
+            Fixture updated = new Fixture(
+                    f.id(), f.name(), f.type(), f.universe(),
+                    f.startChannel(), f.channelCount(), f.transform(),
+                    pInv, tInv, f.beamAngle(),
+                    f.dmxMode()
+            );
+            updateFixture(f, updated);
+        }
+    }
+
     public ObjectProperty<Fixture> selectedFixtureProperty() {
         return selectedFixtureProperty;
     }

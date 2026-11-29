@@ -48,6 +48,14 @@ public class Fixture3DNode extends Group {
 
     private final Cylinder selectionRing;
     private final TransformGizmo3D transformGizmo;
+    private boolean selected;
+    private GizmoDragHandler gizmoDragHandler;
+
+    public interface GizmoDragHandler {
+        void onDragStarted(Fixture fixture);
+        void onTransformUpdated(Fixture fixture, Transform3D newTransform);
+        void onDragFinished(Fixture fixture);
+    }
 
     // DMX dirty-check state
     private int lastPanCoarse = -1;
@@ -100,15 +108,29 @@ public class Fixture3DNode extends Group {
         this.selectionRing.setMaterial(SELECTION_MAT);
         this.selectionRing.setVisible(false);
 
-        this.transformGizmo = new TransformGizmo3D(newTransform -> {
-            this.fixture = this.fixture.withTransform(newTransform);
-            setTranslateX(newTransform.x());
-            setTranslateY(newTransform.y());
-            setTranslateZ(newTransform.z());
-            if (onTransformUpdated != null) {
-                onTransformUpdated.accept(this.fixture);
-            }
-        });
+        this.transformGizmo = new TransformGizmo3D(
+                () -> {
+                    if (gizmoDragHandler != null) {
+                        gizmoDragHandler.onDragStarted(this.fixture);
+                    }
+                },
+                newTransform -> {
+                    this.fixture = this.fixture.withTransform(newTransform);
+                    setTranslateX(newTransform.x());
+                    setTranslateY(newTransform.y());
+                    setTranslateZ(newTransform.z());
+                    if (gizmoDragHandler != null) {
+                        gizmoDragHandler.onTransformUpdated(this.fixture, newTransform);
+                    } else if (onTransformUpdated != null) {
+                        onTransformUpdated.accept(this.fixture);
+                    }
+                },
+                () -> {
+                    if (gizmoDragHandler != null) {
+                        gizmoDragHandler.onDragFinished(this.fixture);
+                    }
+                }
+        );
         this.transformGizmo.setTransform(fixture.transform());
 
         buildGeometry();
@@ -197,11 +219,24 @@ public class Fixture3DNode extends Group {
     }
 
     public void setSelected(boolean selected, boolean showGizmo) {
+        this.selected = selected;
         selectionRing.setVisible(selected);
         transformGizmo.setVisible(selected && showGizmo);
         if (selected && showGizmo) {
             transformGizmo.setTransform(fixture.transform());
         }
+    }
+
+    public boolean isSelected() {
+        return selected;
+    }
+
+    public void setGizmoDragHandler(GizmoDragHandler gizmoDragHandler) {
+        this.gizmoDragHandler = gizmoDragHandler;
+    }
+
+    public void setFixture(Fixture fixture) {
+        this.fixture = fixture;
     }
 
     public void updateTransform(Transform3D newTransform) {

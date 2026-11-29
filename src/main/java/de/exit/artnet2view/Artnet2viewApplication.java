@@ -121,9 +121,14 @@ public class Artnet2viewApplication extends Application {
         });
 
         // Wire 3D Gizmo Arrow translation directly to rigService & inspector in-place (no UI rebuild)
-        stage3DCanvas.setFixtureModifiedListener(modifiedFix -> {
-            rigService.updateFixture(modifiedFix, modifiedFix);
-            rightDockView.getInspector().syncFromModel(modifiedFix);
+        stage3DCanvas.setFixturesModifiedListener(modifiedList -> {
+            for (Fixture f : modifiedList) {
+                rigService.updateFixture(f, f);
+            }
+            Fixture lead = stage3DCanvas.getLeadFixture();
+            if (lead != null && rightDockView != null) {
+                rightDockView.getInspector().syncFromModel(lead);
+            }
         });
 
         // Load Default Stage Setup

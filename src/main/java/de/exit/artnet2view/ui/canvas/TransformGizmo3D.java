@@ -35,7 +35,9 @@ public class TransformGizmo3D extends Group {
     private static final double HEAD_BASE_RADIUS = 0.045;
     private static final double HEAD_LENGTH = 0.14;
 
+    private final Runnable onDragStarted;
     private final Consumer<Transform3D> onTransformChanged;
+    private final Runnable onDragFinished;
     private Transform3D currentTransform = Transform3D.ZERO;
 
     private double dragAnchorSceneX;
@@ -45,7 +47,13 @@ public class TransformGizmo3D extends Group {
     private double startZ;
 
     public TransformGizmo3D(Consumer<Transform3D> onTransformChanged) {
+        this(null, onTransformChanged, null);
+    }
+
+    public TransformGizmo3D(Runnable onDragStarted, Consumer<Transform3D> onTransformChanged, Runnable onDragFinished) {
+        this.onDragStarted = onDragStarted;
         this.onTransformChanged = onTransformChanged;
+        this.onDragFinished = onDragFinished;
 
         Node xArrow = createArrow(COLOR_X, COLOR_X_HOVER, Axis.X);
         Node yArrow = createArrow(COLOR_Y, COLOR_Y_HOVER, Axis.Y);
@@ -114,6 +122,9 @@ public class TransformGizmo3D extends Group {
                 startX = currentTransform.x();
                 startY = currentTransform.y();
                 startZ = currentTransform.z();
+                if (onDragStarted != null) {
+                    onDragStarted.run();
+                }
                 e.consume();
             }
         });
@@ -139,6 +150,15 @@ public class TransformGizmo3D extends Group {
                 currentTransform = currentTransform.withPosition(newX, newY, newZ);
                 if (onTransformChanged != null) {
                     onTransformChanged.accept(currentTransform);
+                }
+                e.consume();
+            }
+        });
+
+        arrowGroup.setOnMouseReleased(e -> {
+            if (e.getButton() == MouseButton.PRIMARY) {
+                if (onDragFinished != null) {
+                    onDragFinished.run();
                 }
                 e.consume();
             }

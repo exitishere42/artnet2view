@@ -2,6 +2,7 @@ package de.exit.artnet2view.ui.canvas;
 
 import de.exit.artnet2view.core.artnet.DmxUniverseBuffer;
 import de.exit.artnet2view.core.model.Fixture;
+import de.exit.artnet2view.core.model.Transform3D;
 import de.exit.artnet2view.core.model.TrussElement;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -23,9 +24,11 @@ import javafx.scene.shape.Cylinder;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
@@ -44,10 +47,15 @@ public class Stage3DCanvas extends Pane {
 
     private final List<Fixture3DNode> fixtureNodes = new ArrayList<>();
     private final byte[][] universeCache = new byte[DmxUniverseBuffer.MAX_UNIVERSES][];
+    private final Map<Long, Transform3D> dragStartTransforms = new HashMap<>();
+    private Transform3D leadDragStartTransform;
+    private Fixture currentLeadFixture;
+
     private Consumer<Fixture> selectionListener;
     private FixtureSelectionHandler fixtureSelectionHandler;
     private Consumer<TrussElement> trussSelectionListener;
     private Consumer<Fixture> fixtureModifiedListener;
+    private Consumer<List<Fixture>> fixturesModifiedListener;
 
     @FunctionalInterface
     public interface FixtureSelectionHandler {
@@ -206,6 +214,14 @@ public class Stage3DCanvas extends Pane {
         this.fixtureModifiedListener = fixtureModifiedListener;
     }
 
+    public void setFixturesModifiedListener(Consumer<List<Fixture>> fixturesModifiedListener) {
+        this.fixturesModifiedListener = fixturesModifiedListener;
+    }
+
+    public Fixture getLeadFixture() {
+        return currentLeadFixture;
+    }
+
     public void setTrussSelectionListener(Consumer<TrussElement> trussSelectionListener) {
         this.trussSelectionListener = trussSelectionListener;
     }
@@ -238,6 +254,64 @@ public class Stage3DCanvas extends Pane {
                     }
                 }
         );
+
+        node.setGizmoDragHandler(new Fixture3DNode.GizmoDragHandler() {
+            @Override
+            public void onDragStarted(Fixture lead) {
+                dragStartTransforms.clear();
+                leadDragStartTransform = lead.transform();
+                currentLeadFixture = lead;
+                for (Fixture3DNode n : fixtureNodes) {
+                    if (n.isSelected()) {
+                        dragStartTransforms.put(n.getFixture().id(), n.getFixture().transform());
+                    }
+                }
+            }
+
+            @Override
+            public void onTransformUpdated(Fixture lead, Transform3D newLeadTransform) {
+                if (leadDragStartTransform == null) {
+                    leadDragStartTransform = lead.transform();
+                }
+                double dx = newLeadTransform.x() - leadDragStartTransform.x();
+                double dy = newLeadTransform.y() - leadDragStartTransform.y();
+                double dz = newLeadTransform.z() - leadDragStartTransform.z();
+
+                List<Fixture> updatedList = new ArrayList<>();
+                Fixture updatedLead = null;
+                for (Fixture3DNode n : fixtureNodes) {
+                    if (n.isSelected()) {
+                        Transform3D startT = dragStartTransforms.get(n.getFixture().id());
+                        if (startT != null) {
+                            Transform3D updatedT = startT.withPosition(startT.x() + dx, startT.y() + dy, startT.z() + dz);
+                            n.updateTransform(updatedT);
+                            Fixture updatedF = n.getFixture().withTransform(updatedT);
+                            n.setFixture(updatedF);
+                            updatedList.add(updatedF);
+                            if (Objects.equals(n.getFixture().id(), lead.id())) {
+                                updatedLead = updatedF;
+                            }
+                        }
+                    }
+                }
+                if (updatedLead != null) {
+                    currentLeadFixture = updatedLead;
+                }
+
+                if (fixturesModifiedListener != null) {
+                    fixturesModifiedListener.accept(updatedList);
+                } else if (fixtureModifiedListener != null) {
+                    fixtureModifiedListener.accept(updatedLead != null ? updatedLead : lead.withTransform(newLeadTransform));
+                }
+            }
+
+            @Override
+            public void onDragFinished(Fixture lead) {
+                dragStartTransforms.clear();
+                leadDragStartTransform = null;
+            }
+        });
+
         fixtureNodes.add(node);
         fixtureGroup.getChildren().add(node);
     }
@@ -266,14 +340,17 @@ public class Stage3DCanvas extends Pane {
     public void updateSelection(Collection<Fixture> selected) {
         Set<Long> selectedIds = new HashSet<>();
         Long leadId = null;
+        Fixture leadFix = null;
         if (selected != null && !selected.isEmpty()) {
             for (Fixture f : selected) {
                 if (f != null && f.id() != null) {
                     selectedIds.add(f.id());
                     leadId = f.id();
+                    leadFix = f;
                 }
             }
         }
+        this.currentLeadFixture = leadFix;
         for (Fixture3DNode node : fixtureNodes) {
             Long id = node.getFixture().id();
             boolean isSelected = id != null && selectedIds.contains(id);

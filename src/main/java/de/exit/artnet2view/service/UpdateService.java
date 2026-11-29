@@ -29,7 +29,7 @@ public class UpdateService {
 
     private static final Logger log = LoggerFactory.getLogger(UpdateService.class);
 
-    public static final String FALLBACK_VERSION = "0.9.0";
+    public static final String FALLBACK_VERSION = "0.10.0";
     public static final String CURRENT_VERSION = resolveCurrentVersion();
     public static final String BUILD_TIMESTAMP = resolveBuildTimestamp();
 
