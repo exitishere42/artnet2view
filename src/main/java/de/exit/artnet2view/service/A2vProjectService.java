@@ -110,4 +110,61 @@ public class A2vProjectService {
 
         return project;
     }
+
+    /**
+     * Erstellt ein maßstabsgetreues, vorbestücktes RigProject der rekonstruierten
+     * Sporthallen-U-Traverse (13,00 m Front, 2x 4,50 m Schenkel, 24x LED PAR Scheinwerfer).
+     *
+     * @return das fertige {@link RigProject}
+     */
+    public static RigProject createSporthalleUTrussProject() {
+        RigProject project = new RigProject(
+                null,
+                "Sporthalle U-Traverse",
+                "Maßstabsgetreue U-Traverse (13m x 4.5m) mit 24x LED PAR im 50cm-Raster",
+                Instant.now(),
+                Instant.now()
+        );
+
+        double hangHeight = -4.50; // 4.5 Meter über Bühnenboden
+
+        // 1. Fronttraverse (13,00 m gesamt: 2x Ecke 0.5m + 4x 3m)
+        project.addTruss(new TrussElement(1L, de.exit.artnet2view.core.model.TrussType.CORNER_90, new de.exit.artnet2view.core.model.Transform3D(-6.25, hangHeight, 0.25, 0, 0, 0)));
+        project.addTruss(new TrussElement(2L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_3M, new de.exit.artnet2view.core.model.Transform3D(-4.50, hangHeight, 0.00, 0, 0, 0)));
+        project.addTruss(new TrussElement(3L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_3M, new de.exit.artnet2view.core.model.Transform3D(-1.50, hangHeight, 0.00, 0, 0, 0)));
+        project.addTruss(new TrussElement(4L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_3M, new de.exit.artnet2view.core.model.Transform3D(1.50, hangHeight, 0.00, 0, 0, 0)));
+        project.addTruss(new TrussElement(5L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_3M, new de.exit.artnet2view.core.model.Transform3D(4.50, hangHeight, 0.00, 0, 0, 0)));
+        project.addTruss(new TrussElement(6L, de.exit.artnet2view.core.model.TrussType.CORNER_90, new de.exit.artnet2view.core.model.Transform3D(6.25, hangHeight, 0.25, 0, 90, 0)));
+
+        // 2. Linker Seitenschenkel (4,50 m gesamt: 0.5m Ecke + 2x 2m)
+        project.addTruss(new TrussElement(7L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_2M, new de.exit.artnet2view.core.model.Transform3D(-6.50, hangHeight, 1.50, 0, 90, 0)));
+        project.addTruss(new TrussElement(8L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_2M, new de.exit.artnet2view.core.model.Transform3D(-6.50, hangHeight, 3.50, 0, 90, 0)));
+
+        // 3. Rechter Seitenschenkel (4,50 m gesamt: 0.5m Ecke + 2x 2m)
+        project.addTruss(new TrussElement(9L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_2M, new de.exit.artnet2view.core.model.Transform3D(6.50, hangHeight, 1.50, 0, 90, 0)));
+        project.addTruss(new TrussElement(10L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_2M, new de.exit.artnet2view.core.model.Transform3D(6.50, hangHeight, 3.50, 0, 90, 0)));
+
+        // 4. Bestückung: 24x LED PAR im 50cm-Raster an der Fronttraverse
+        for (int i = 0; i < 24; i++) {
+            long fixId = 100L + (i + 1);
+            double xPos = -5.75 + (i * 0.50);
+            int startCh = 1 + (i * 8);
+
+            Fixture fix = new Fixture(
+                    fixId,
+                    String.format("Front Spot %02d", (i + 1)),
+                    de.exit.artnet2view.core.model.FixtureType.LED_PAR,
+                    0,          // Universe 0
+                    startCh,    // DMX 1..185
+                    8,          // 8 Kanäle (RGBW / Dimmer / Strobe)
+                    new de.exit.artnet2view.core.model.Transform3D(xPos, hangHeight + 0.30, 0.00, 45.0, 0.0, 0.0), // Pitch 45° nach vorne geneigt
+                    false,
+                    false,
+                    25.0
+            );
+            project.addFixture(fix);
+        }
+
+        return project;
+    }
 }

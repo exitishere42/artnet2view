@@ -280,6 +280,7 @@ public class Artnet2viewApplication extends Application {
 
         brandMenu.setAction("new", this::handleNewProject);
         brandMenu.setAction("open", this::handleOpenProject);
+        brandMenu.setAction("template_u_truss", this::handleLoadUTrussTemplate);
         brandMenu.setAction("save", this::handleSaveProject);
         brandMenu.setAction("save_as", this::handleSaveAsProject);
         brandMenu.setAction("check_updates", () -> AboutUpdateDialog.show(this::showOverlay, this::hideOverlay));
@@ -390,6 +391,13 @@ public class Artnet2viewApplication extends Application {
     private void handleNewProject() {
         this.currentA2vFile = null;
         rigService.createNewProject("Neues Projekt");
+        reloadStageFromProject();
+    }
+
+    private void handleLoadUTrussTemplate() {
+        RigProject project = A2vProjectService.createSporthalleUTrussProject();
+        rigService.setActiveProject(project);
+        this.currentA2vFile = new File("sporthalle_u_traverse.a2v");
         reloadStageFromProject();
     }
 

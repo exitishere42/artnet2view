@@ -162,4 +162,29 @@ class A2vProjectServiceTest {
         assertThat(fix.dmxMode().getName()).isEqualTo("2CH");
         assertThat(fix.dmxMode().getChannelCount()).isEqualTo(2);
     }
+
+    @Test
+    @DisplayName("Should create and serialize Sporthalle U-Truss project with 10 trusses and 24 fixtures")
+    void testCreateSporthalleUTrussProject() throws IOException {
+        A2vProjectService service = new A2vProjectService();
+        RigProject project = A2vProjectService.createSporthalleUTrussProject();
+
+        assertThat(project.getName()).isEqualTo("Sporthalle U-Traverse");
+        assertThat(project.getTrusses()).hasSize(10);
+        assertThat(project.getFixtures()).hasSize(24);
+
+        // Speichern in das Projektverzeichnis
+        File outputFile = new File("sporthalle_u_traverse.a2v");
+        service.saveToFile(project, outputFile);
+
+        assertThat(outputFile).exists();
+        assertThat(outputFile.length()).isGreaterThan(500);
+
+        // Wieder laden und verifizieren
+        RigProject reloaded = service.loadFromFile(outputFile);
+        assertThat(reloaded.getTrusses()).hasSize(10);
+        assertThat(reloaded.getFixtures()).hasSize(24);
+        assertThat(reloaded.getFixtures().get(0).name()).isEqualTo("Front Spot 01");
+        assertThat(reloaded.getFixtures().get(23).name()).isEqualTo("Front Spot 24");
+    }
 }
