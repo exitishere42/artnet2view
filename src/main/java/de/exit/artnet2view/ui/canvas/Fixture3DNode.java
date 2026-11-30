@@ -6,7 +6,9 @@ import de.exit.artnet2view.core.fixture.DmxMode;
 import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.Transform3D;
+import javafx.geometry.Point3D;
 import javafx.scene.Group;
+import javafx.scene.SpotLight;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.paint.Color;
@@ -45,6 +47,8 @@ public class Fixture3DNode extends Group {
     private final BeamNode beamNode;
     private final Cylinder lensNode;
     private final PhongMaterial lensMaterial;
+    private final SpotLight spotLight;
+    private boolean realSpotLightEnabled = true;
 
     private final Cylinder selectionRing;
     private final TransformGizmo3D transformGizmo;
@@ -103,6 +107,15 @@ public class Fixture3DNode extends Group {
 
         this.lensNode = new Cylinder(0.08, 0.02, 12);
         this.lensNode.setMaterial(lensMaterial);
+
+        this.spotLight = new SpotLight(Color.BLACK);
+        this.spotLight.setDirection(new Point3D(0, 1, 0));
+        this.spotLight.setOuterAngle(Math.max(2.0, fixture.beamAngle() / 2.0));
+        this.spotLight.setInnerAngle(Math.max(1.0, fixture.beamAngle() / 4.0));
+        this.spotLight.setFalloff(1.2);
+        this.spotLight.setMaxRange(30.0);
+        this.spotLight.setLinearAttenuation(0.04);
+        this.spotLight.setLightOn(false);
 
         this.selectionRing = new Cylinder(0.24, 0.015, 16);
         this.selectionRing.setMaterial(SELECTION_MAT);
@@ -186,8 +199,9 @@ public class Fixture3DNode extends Group {
 
             lensNode.setTranslateY(0.18);
             beamNode.setTranslateY(0.19);
+            spotLight.setTranslateY(0.20);
 
-            headGroup.getChildren().addAll(headBody, snout, lensNode, beamNode);
+            headGroup.getChildren().addAll(headBody, snout, lensNode, beamNode, spotLight);
             yokeGroup.getChildren().add(headGroup);
 
             getChildren().addAll(base, yokeGroup);
@@ -199,8 +213,9 @@ public class Fixture3DNode extends Group {
 
             lensNode.setTranslateY(0.24);
             beamNode.setTranslateY(0.25);
+            spotLight.setTranslateY(0.25);
 
-            getChildren().addAll(can, lensNode, beamNode);
+            getChildren().addAll(can, lensNode, beamNode, spotLight);
 
         } else {
             Box bar = new Box(1.0, 0.08, 0.08);
@@ -209,8 +224,9 @@ public class Fixture3DNode extends Group {
 
             lensNode.setTranslateY(0.08);
             beamNode.setTranslateY(0.09);
+            spotLight.setTranslateY(0.09);
 
-            getChildren().addAll(bar, lensNode, beamNode);
+            getChildren().addAll(bar, lensNode, beamNode, spotLight);
         }
 
         updateBeamGeometry();
@@ -218,6 +234,23 @@ public class Fixture3DNode extends Group {
 
     public BeamNode getBeamNode() {
         return beamNode;
+    }
+
+    public SpotLight getSpotLight() {
+        return spotLight;
+    }
+
+    public boolean isRealSpotLightEnabled() {
+        return realSpotLightEnabled;
+    }
+
+    public void setRealSpotLightEnabled(boolean enabled) {
+        this.realSpotLightEnabled = enabled;
+        if (!enabled && spotLight != null) {
+            spotLight.setLightOn(false);
+        } else {
+            invalidateDmxCache();
+        }
     }
 
     /**
@@ -373,6 +406,7 @@ public class Fixture3DNode extends Group {
                 if (beamNode.update(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz)) {
                     sceneMutated = true;
                 }
+                updateSpotLight(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz);
                 if (dimmer != lastDimmer || r != lastR || g != lastG || b != lastB || w != lastW) {
                     if (updateLens(dimNorm, rNorm, gNorm, bNorm, wNorm)) {
                         sceneMutated = true;
@@ -413,6 +447,7 @@ public class Fixture3DNode extends Group {
             double strobeHz = strobing ? ChannelMapping.calculateStrobeHz(strobe) : 0.0;
 
             boolean sceneMutated = beamNode.update(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz);
+            updateSpotLight(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz);
             if (dimmer != lastDimmer || r != lastR || g != lastG || b != lastB || w != lastW) {
                 if (updateLens(dimNorm, rNorm, gNorm, bNorm, wNorm)) {
                     sceneMutated = true;
@@ -517,6 +552,7 @@ public class Fixture3DNode extends Group {
             if (beamNode.update(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz)) {
                 sceneMutated = true;
             }
+            updateSpotLight(dimNorm, rNorm, gNorm, bNorm, wNorm, strobing, strobeHz);
             if (dimmer != lastDimmer || r != lastR || g != lastG || b != lastB || w != lastW) {
                 if (updateLens(dimNorm, rNorm, gNorm, bNorm, wNorm)) {
                     sceneMutated = true;
@@ -553,6 +589,49 @@ public class Fixture3DNode extends Group {
             return true;
         }
         return false;
+    }
+
+    private void updateSpotLight(double dimNorm, double rNorm, double gNorm, double bNorm, double wNorm, boolean strobing, double strobeHz) {
+        if (!realSpotLightEnabled || spotLight == null) {
+            if (spotLight != null && spotLight.isLightOn()) {
+                spotLight.setLightOn(false);
+            }
+            return;
+        }
+
+        if (dimNorm <= 0.001) {
+            if (spotLight.isLightOn()) {
+                spotLight.setLightOn(false);
+            }
+            return;
+        }
+
+        if (strobing && strobeHz > 0) {
+            long now = System.currentTimeMillis();
+            long periodMs = (long) (1000.0 / strobeHz);
+            boolean strobeOn = ((now / Math.max(1, periodMs / 2)) % 2) == 0;
+            if (!strobeOn) {
+                if (spotLight.isLightOn()) {
+                    spotLight.setLightOn(false);
+                }
+                return;
+            }
+        }
+
+        double r = Math.min(1.0, rNorm + (wNorm * 0.95)) * dimNorm;
+        double g = Math.min(1.0, gNorm + (wNorm * 0.95)) * dimNorm;
+        double b = Math.min(1.0, bNorm + (wNorm * 0.85)) * dimNorm;
+
+        if (r < 0.001 && g < 0.001 && b < 0.001) {
+            r = dimNorm;
+            g = dimNorm * 0.95;
+            b = dimNorm * 0.90;
+        }
+
+        spotLight.setColor(Color.color(r, g, b));
+        if (!spotLight.isLightOn()) {
+            spotLight.setLightOn(true);
+        }
     }
 
     public Fixture getFixture() {

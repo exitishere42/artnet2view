@@ -52,6 +52,7 @@ public class Stage3DCanvas extends Pane {
     private final Map<Long, Transform3D> dragStartTransforms = new HashMap<>();
     private Transform3D leadDragStartTransform;
     private Fixture currentLeadFixture;
+    private boolean realSpotLightsEnabled = true;
 
     private Consumer<Fixture> selectionListener;
     private FixtureSelectionHandler fixtureSelectionHandler;
@@ -314,6 +315,7 @@ public class Stage3DCanvas extends Pane {
             }
         });
 
+        node.setRealSpotLightEnabled(realSpotLightsEnabled);
         fixtureNodes.add(node);
         fixtureGroup.getChildren().add(node);
     }
@@ -393,5 +395,16 @@ public class Stage3DCanvas extends Pane {
 
     public List<Fixture3DNode> getFixtureNodes() {
         return fixtureNodes;
+    }
+
+    public boolean isRealSpotLightsEnabled() {
+        return realSpotLightsEnabled;
+    }
+
+    public void setRealSpotLightsEnabled(boolean enabled) {
+        this.realSpotLightsEnabled = enabled;
+        for (Fixture3DNode node : fixtureNodes) {
+            node.setRealSpotLightEnabled(enabled);
+        }
     }
 }
