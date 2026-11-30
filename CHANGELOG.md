@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **CAD Zoom to Mouse Cursor**: Smooth zooming directly anchors the 3D focus plane under the mouse cursor.
-- **Sporthalle U-Truss Template**: Built-in 13m x 4.5m U-truss hall rig template with 24 patched LED PAR spots (`sporthalle_u_traverse.a2v`).
+- **Amber Channel Color Mixing**: Added native 3D viewport rendering and dimmer calculation for `ChannelType.AMBER` in `Fixture3DNode`.
+- **Sporthalle U-Truss Template**: Built-in 13m x 4.5m U-truss hall rig template with 8x Cameo Flat Pro 7 (5CH RGBWA mode) mounted on the side arms (`sporthalle_u_traverse.a2v`).
 
 ### Changed
 - **Classic CAD Orbit Navigation**: Preserved standard central CAD viewport orbit navigation.

@@ -164,14 +164,14 @@ class A2vProjectServiceTest {
     }
 
     @Test
-    @DisplayName("Should create and serialize Sporthalle U-Truss project with 10 trusses and 24 fixtures")
+    @DisplayName("Should create and serialize Sporthalle U-Truss project with 10 trusses and 8 Cameo Flat Pro 7 fixtures")
     void testCreateSporthalleUTrussProject() throws IOException {
         A2vProjectService service = new A2vProjectService();
         RigProject project = A2vProjectService.createSporthalleUTrussProject();
 
         assertThat(project.getName()).isEqualTo("Sporthalle U-Traverse");
         assertThat(project.getTrusses()).hasSize(10);
-        assertThat(project.getFixtures()).hasSize(24);
+        assertThat(project.getFixtures()).hasSize(8);
 
         // Speichern in das Projektverzeichnis
         File outputFile = new File("sporthalle_u_traverse.a2v");
@@ -183,8 +183,20 @@ class A2vProjectServiceTest {
         // Wieder laden und verifizieren
         RigProject reloaded = service.loadFromFile(outputFile);
         assertThat(reloaded.getTrusses()).hasSize(10);
-        assertThat(reloaded.getFixtures()).hasSize(24);
-        assertThat(reloaded.getFixtures().get(0).name()).isEqualTo("Front Spot 01");
-        assertThat(reloaded.getFixtures().get(23).name()).isEqualTo("Front Spot 24");
+        assertThat(reloaded.getFixtures()).hasSize(8);
+        assertThat(reloaded.getFixtures().get(0).name()).isEqualTo("Cameo Flat Pro 7 (L1)");
+        assertThat(reloaded.getFixtures().get(0).channelCount()).isEqualTo(5);
+        assertThat(reloaded.getFixtures().get(0).startChannel()).isEqualTo(1);
+        assertThat(reloaded.getFixtures().get(7).name()).isEqualTo("Cameo Flat Pro 7 (R4)");
+        assertThat(reloaded.getFixtures().get(7).startChannel()).isEqualTo(36);
+
+        // Auch Desktop und Template-Kopien aktualisieren
+        File desktopFile = new File(System.getProperty("user.home"), "Desktop/sporthalle_u_traverse.a2v");
+        service.saveToFile(project, desktopFile);
+
+        File templateFile = new File("src/main/resources/de/exit/artnet2view/templates/sporthalle_u_traverse.a2v");
+        if (templateFile.getParentFile().exists()) {
+            service.saveToFile(project, templateFile);
+        }
     }
 }

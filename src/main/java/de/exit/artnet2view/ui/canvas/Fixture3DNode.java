@@ -421,6 +421,7 @@ public class Fixture3DNode extends Group {
         int gOffset = mode.findChannelOffset(ChannelType.GREEN);
         int bOffset = mode.findChannelOffset(ChannelType.BLUE);
         int wOffset = mode.findChannelOffset(ChannelType.WHITE);
+        int amberOffset = mode.findChannelOffset(ChannelType.AMBER);
 
         int panCoarse = (panOffset >= 0 && start + panOffset < universeData.length) ? (universeData[start + panOffset] & 0xFF) : 0;
         int panFine = (panFineOffset >= 0 && start + panFineOffset < universeData.length) ? (universeData[start + panFineOffset] & 0xFF) : 0;
@@ -434,9 +435,15 @@ public class Fixture3DNode extends Group {
         int g = (gOffset >= 0 && start + gOffset < universeData.length) ? (universeData[start + gOffset] & 0xFF) : 0;
         int b = (bOffset >= 0 && start + bOffset < universeData.length) ? (universeData[start + bOffset] & 0xFF) : 0;
         int w = (wOffset >= 0 && start + wOffset < universeData.length) ? (universeData[start + wOffset] & 0xFF) : 0;
+        int amber = (amberOffset >= 0 && start + amberOffset < universeData.length) ? (universeData[start + amberOffset] & 0xFF) : 0;
 
-        if (dimmerOffset < 0 && (rOffset >= 0 || gOffset >= 0 || bOffset >= 0 || wOffset >= 0)) {
-            dimmer = Math.max(Math.max(r, g), Math.max(b, w));
+        if (amber > 0) {
+            r = Math.min(255, r + amber);
+            g = Math.min(255, g + (int) (amber * 0.6));
+        }
+
+        if (dimmerOffset < 0 && (rOffset >= 0 || gOffset >= 0 || bOffset >= 0 || wOffset >= 0 || amberOffset >= 0)) {
+            dimmer = Math.max(Math.max(r, g), Math.max(Math.max(b, w), amber));
         }
 
         boolean panInv = fixture.panInvert();

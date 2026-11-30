@@ -113,7 +113,8 @@ public class A2vProjectService {
 
     /**
      * Erstellt ein maßstabsgetreues, vorbestücktes RigProject der rekonstruierten
-     * Sporthallen-U-Traverse (13,00 m Front, 2x 4,50 m Schenkel, 24x LED PAR Scheinwerfer).
+     * Sporthallen-U-Traverse (13,00 m Front, 2x 4,50 m Schenkel) mit jeweils 4x Cameo Flat Pro 7
+     * im 5-Kanal-Modus (RGBWA) an den beiden Seitenschenkeln.
      *
      * @return das fertige {@link RigProject}
      */
@@ -121,7 +122,7 @@ public class A2vProjectService {
         RigProject project = new RigProject(
                 null,
                 "Sporthalle U-Traverse",
-                "Maßstabsgetreue U-Traverse (13m x 4.5m) mit 24x LED PAR im 50cm-Raster",
+                "U-Traverse (13m x 4.5m) mit 8x Cameo Flat Pro 7 (5CH Modus) an den Seitenschenkeln",
                 Instant.now(),
                 Instant.now()
         );
@@ -144,25 +145,55 @@ public class A2vProjectService {
         project.addTruss(new TrussElement(9L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_2M, new de.exit.artnet2view.core.model.Transform3D(6.50, hangHeight, 1.50, 0, 90, 0)));
         project.addTruss(new TrussElement(10L, de.exit.artnet2view.core.model.TrussType.STRAIGHT_2M, new de.exit.artnet2view.core.model.Transform3D(6.50, hangHeight, 3.50, 0, 90, 0)));
 
-        // 4. Bestückung: 24x LED PAR im 50cm-Raster an der Fronttraverse
-        for (int i = 0; i < 24; i++) {
-            long fixId = 100L + (i + 1);
-            double xPos = -5.75 + (i * 0.50);
-            int startCh = 1 + (i * 8);
+        // Cameo Flat Pro 7 DMX-Modus (5CH: Red, Green, Blue, White, Amber)
+        java.util.List<de.exit.artnet2view.core.fixture.ChannelDefinition> channels = java.util.List.of(
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Red", de.exit.artnet2view.core.fixture.ChannelType.RED, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(2, "Green", de.exit.artnet2view.core.fixture.ChannelType.GREEN, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(3, "Blue", de.exit.artnet2view.core.fixture.ChannelType.BLUE, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(4, "White", de.exit.artnet2view.core.fixture.ChannelType.WHITE, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(5, "Amber", de.exit.artnet2view.core.fixture.ChannelType.AMBER, 0, false)
+        );
+        de.exit.artnet2view.core.fixture.DmxMode cameo5ChMode = new de.exit.artnet2view.core.fixture.DmxMode("5CH", channels);
 
-            Fixture fix = new Fixture(
+        // 4. Bestückung: 4x Cameo Flat Pro 7 am linken Schenkel (leuchten nach innen in Richtung Spielfeld)
+        double[] zPositions = {1.00, 2.00, 3.00, 4.00};
+        for (int i = 0; i < 4; i++) {
+            long fixId = 101L + i;
+            int startCh = 1 + (i * 5); // 1, 6, 11, 16
+            Fixture fixL = new Fixture(
                     fixId,
-                    String.format("Front Spot %02d", (i + 1)),
+                    "Cameo Flat Pro 7 (L" + (i + 1) + ")",
                     de.exit.artnet2view.core.model.FixtureType.LED_PAR,
-                    0,          // Universe 0
-                    startCh,    // DMX 1..185
-                    8,          // 8 Kanäle (RGBW / Dimmer / Strobe)
-                    new de.exit.artnet2view.core.model.Transform3D(xPos, hangHeight + 0.30, 0.00, 45.0, 0.0, 0.0), // Pitch 45° nach vorne geneigt
+                    0,
+                    startCh,
+                    5,
+                    new de.exit.artnet2view.core.model.Transform3D(-6.50, hangHeight + 0.30, zPositions[i], 30.0, 90.0, 0.0),
                     false,
                     false,
-                    25.0
+                    30.0,
+                    cameo5ChMode
             );
-            project.addFixture(fix);
+            project.addFixture(fixL);
+        }
+
+        // 5. Bestückung: 4x Cameo Flat Pro 7 am rechten Schenkel (leuchten nach innen in Richtung Spielfeld)
+        for (int i = 0; i < 4; i++) {
+            long fixId = 201L + i;
+            int startCh = 21 + (i * 5); // 21, 26, 31, 36
+            Fixture fixR = new Fixture(
+                    fixId,
+                    "Cameo Flat Pro 7 (R" + (i + 1) + ")",
+                    de.exit.artnet2view.core.model.FixtureType.LED_PAR,
+                    0,
+                    startCh,
+                    5,
+                    new de.exit.artnet2view.core.model.Transform3D(6.50, hangHeight + 0.30, zPositions[i], 30.0, -90.0, 0.0),
+                    false,
+                    false,
+                    30.0,
+                    cameo5ChMode
+            );
+            project.addFixture(fixR);
         }
 
         return project;
