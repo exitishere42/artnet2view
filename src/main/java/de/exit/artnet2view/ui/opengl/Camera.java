@@ -52,24 +52,27 @@ public class Camera {
 
     /**
      * Rotates orbit camera around target point.
+     * Natural turntable orbit:
+     * - Dragging mouse right rotates the scene to the right.
+     * - Dragging mouse up tilts the view upwards towards the trusses.
      *
      * @param deltaX horizontal mouse drag delta
-     * @param deltaY vertical mouse drag delta
+     * @param deltaY vertical mouse drag delta (positive when moving downwards)
      */
     public void onMouseDrag(float deltaX, float deltaY) {
-        yaw += deltaX * 0.3f;
-        pitch += deltaY * 0.3f;
+        yaw -= deltaX * 0.35f;
+        pitch += deltaY * 0.35f;
 
-        // Clamp pitch to avoid gimbal lock flip
+        // Clamp pitch to avoid gimbal lock flip (-89 to +89 degrees)
         if (pitch > 89.0f) pitch = 89.0f;
-        if (pitch < -10.0f) pitch = -10.0f; // Prevent going deep below stage floor
+        if (pitch < -89.0f) pitch = -89.0f;
     }
 
     /**
      * Pans target center point.
      *
      * @param deltaX horizontal mouse delta
-     * @param deltaY vertical mouse delta
+     * @param deltaY vertical mouse delta (positive when moving downwards)
      */
     public void onPan(float deltaX, float deltaY) {
         double radYaw = Math.toRadians(yaw);
@@ -83,7 +86,7 @@ public class Camera {
         float panSpeed = distance * 0.0015f;
         target.x -= rightX * deltaX * panSpeed;
         target.z -= rightZ * deltaX * panSpeed;
-        target.y += deltaY * panSpeed;
+        target.y -= deltaY * panSpeed;
     }
 
     /**

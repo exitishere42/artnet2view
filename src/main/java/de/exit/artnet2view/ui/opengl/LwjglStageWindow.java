@@ -128,7 +128,7 @@ public class LwjglStageWindow {
             lastMouseY = ypos;
 
             if (leftMouseDown) {
-                camera.onMouseDrag(dx, -dy);
+                camera.onMouseDrag(dx, dy);
             } else if (rightMouseDown) {
                 camera.onPan(dx, dy);
             }
