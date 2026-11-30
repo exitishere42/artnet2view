@@ -39,6 +39,8 @@ import java.util.function.Consumer;
  */
 public class Stage3DCanvas extends Pane {
 
+    public static final double STAGE_FLOOR_Y = 0.0;
+
     private final SubScene subScene;
     private final Group root3D;
     private final Group trussGroup;

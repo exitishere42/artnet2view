@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.12.0-SNAPSHOT] - unreleased
 
 ### Added
+- **Floor-Plane Beam Clipping**: Volumetric light beams now dynamically stop at the stage floor plane ($Y = 0.0\,\text{m}$) without penetrating into the ground.
+- **Luminous Floor Spot Projection**: Realistic projection spot rendered directly on the stage floor surface reflecting dimmer, RGBWA color mixing, and strobe.
 - **CAD Zoom to Mouse Cursor**: Smooth zooming directly anchors the 3D focus plane under the mouse cursor.
 - **Amber Channel Color Mixing**: Added native 3D viewport rendering and dimmer calculation for `ChannelType.AMBER` in `Fixture3DNode`.
 - **Sporthalle U-Truss Template**: Built-in 13m x 4.5m U-truss hall rig template with 8x Cameo Flat Pro 7 (5CH RGBWA mode) mounted on the side arms (`sporthalle_u_traverse.a2v`).

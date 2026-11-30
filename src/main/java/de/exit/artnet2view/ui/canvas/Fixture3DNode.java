@@ -97,7 +97,7 @@ public class Fixture3DNode extends Group {
         this.panRotate = new Rotate(0, Rotate.Y_AXIS);
         this.tiltRotate = new Rotate(0, Rotate.X_AXIS);
 
-        this.beamNode = new BeamNode(9.0, 0.06, 0.70);
+        this.beamNode = new BeamNode(fixture.beamAngle(), 0.06);
         this.lensMaterial = new PhongMaterial(LENS_OFF_COLOR);
         this.lensMaterial.setSpecularColor(Color.TRANSPARENT);
 
@@ -212,6 +212,21 @@ public class Fixture3DNode extends Group {
 
             getChildren().addAll(bar, lensNode, beamNode);
         }
+
+        updateBeamGeometry();
+    }
+
+    public BeamNode getBeamNode() {
+        return beamNode;
+    }
+
+    /**
+     * Updates the volumetric light beam length and floor spot geometry to cleanly stop at the stage floor plane (Y = 0.0).
+     */
+    public void updateBeamGeometry() {
+        if (beamNode != null) {
+            beamNode.updateFloorGeometry(0.0, fixture.beamAngle());
+        }
     }
 
     public void setSelected(boolean selected) {
@@ -237,6 +252,7 @@ public class Fixture3DNode extends Group {
 
     public void setFixture(Fixture fixture) {
         this.fixture = fixture;
+        updateBeamGeometry();
     }
 
     public void updateTransform(Transform3D newTransform) {
@@ -248,6 +264,7 @@ public class Fixture3DNode extends Group {
         pitchRotate.setAngle(newTransform.pitch());
         rollRotate.setAngle(newTransform.roll());
         transformGizmo.setTransform(newTransform);
+        updateBeamGeometry();
     }
 
     /**
@@ -336,6 +353,9 @@ public class Fixture3DNode extends Group {
                 lastTiltFine = tiltFine;
                 lastTiltInvert = tiltInv;
                 sceneMutated = true;
+            }
+            if (sceneMutated) {
+                updateBeamGeometry();
             }
 
             boolean appearanceChanged = dimmer != lastDimmer || strobe != lastStrobe
@@ -476,6 +496,9 @@ public class Fixture3DNode extends Group {
                 lastTiltFine = tiltFine;
                 lastTiltInvert = tiltInv;
                 sceneMutated = true;
+            }
+            if (sceneMutated) {
+                updateBeamGeometry();
             }
         }
 
