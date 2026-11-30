@@ -1,15 +1,16 @@
 package de.exit.artnet2view;
 
 import de.exit.artnet2view.core.artnet.DmxUniverseBuffer;
-import de.exit.artnet2view.core.model.*;
+import de.exit.artnet2view.core.model.Fixture;
+import de.exit.artnet2view.core.model.RigProject;
 import de.exit.artnet2view.service.A2vProjectService;
 import de.exit.artnet2view.service.ArtNetService;
 import de.exit.artnet2view.service.DatabaseService;
 import de.exit.artnet2view.service.FixtureLibraryService;
+import de.exit.artnet2view.service.LwjglVisualizerService;
 import de.exit.artnet2view.service.RigRepository;
 import de.exit.artnet2view.service.RigService;
-import de.exit.artnet2view.ui.canvas.Stage3DCanvas;
-import de.exit.artnet2view.ui.components.FixtureInspector;
+import de.exit.artnet2view.ui.components.RenderControlView;
 import de.exit.artnet2view.ui.components.RightDockView;
 import de.exit.artnet2view.ui.dialog.AboutUpdateDialog;
 import de.exit.artnet2view.ui.menu.BrandActionMenu;
@@ -37,9 +38,9 @@ import java.io.File;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Main application entry point for the ArtNet2View 3D Lighting Visualizer.
+ * Main application entry point for the ArtNet2View Lighting Rig Visualizer.
  * Connects UDP Art-Net receiving, H2 local database, .a2v project file system,
- * 3D SubScene canvas, and interactive fixture inspector.
+ * high-performance external LWJGL OpenGL 3D stage window, and interactive project/fixture management.
  */
 public class Artnet2viewApplication extends Application {
 
@@ -49,10 +50,11 @@ public class Artnet2viewApplication extends Application {
     private ArtNetService artNetService;
     private A2vProjectService a2vProjectService;
     private FixtureLibraryService fixtureLibraryService;
+    private LwjglVisualizerService visualizerService;
 
-    private Stage3DCanvas stage3DCanvas;
+    private RenderControlView renderControlView;
     private RightDockView rightDockView;
-    private AnimationTimer renderLoop;
+    private AnimationTimer demoTimer;
     private Stage primaryStage;
     private StackPane overlayPane;
     private File currentA2vFile;
@@ -66,7 +68,7 @@ public class Artnet2viewApplication extends Application {
         this.primaryStage = primaryStage;
         primaryStage.setTitle("artnet2view - 3D Lighting Stage Visualizer");
 
-        // Initialize Services
+        // Initialize Core Services
         this.databaseService = new DatabaseService();
         this.rigRepository = new RigRepository(databaseService);
         this.rigService = new RigService(rigRepository);
@@ -75,59 +77,45 @@ public class Artnet2viewApplication extends Application {
         this.artNetService = new ArtNetService(new DmxUniverseBuffer(), 6454);
         this.artNetService.start();
 
+        // Initialize LWJGL OpenGL Visualizer Service
+        this.visualizerService = new LwjglVisualizerService();
+
         BorderPane root = new BorderPane();
         root.setStyle("-fx-background-color: " + ThemeConstants.BG_BASE + ";");
 
-        // Center 3D Visualizer Canvas
-        this.stage3DCanvas = new Stage3DCanvas();
-        root.setCenter(stage3DCanvas);
+        // Center: Render Control Dashboard
+        this.renderControlView = new RenderControlView();
+        renderControlView.setOnToggleRender(() -> {
+            if (visualizerService.isVisualizerRunning()) {
+                visualizerService.stopVisualizer();
+            } else {
+                visualizerService.startVisualizer(rigService.getActiveProject(), artNetService.getBuffer());
+            }
+        });
+        visualizerService.setOnStatusChanged(renderControlView::setVisualizerRunning);
+        root.setCenter(renderControlView);
 
-        // Right Dock (Project Explorer & Inspector Tabs)
+        // Right Dock: Project Explorer & Fixture Inspector
         this.rightDockView = new RightDockView(
                 rigService,
                 fixtureLibraryService,
                 this::showOverlay,
                 this::hideOverlay,
-                stage3DCanvas::updateFixture,
+                this::onFixtureUpdated,
                 this::reloadStageFromProject,
                 nextEntityId::incrementAndGet
         );
         root.setRight(rightDockView);
 
-        // Wire 3D Selection with Service
-        stage3DCanvas.setFixtureSelectionHandler((fixture, isMultiSelect) -> {
-            if (fixture == null) {
-                rigService.clearSelection();
-            } else if (isMultiSelect) {
-                rigService.toggleFixtureSelection(fixture);
-            } else {
-                rigService.setSelectedFixture(fixture);
-            }
-        });
-        stage3DCanvas.setTrussSelectionListener(rigService::setSelectedTruss);
+        // Selection listeners for explorer sync
         rigService.selectedFixturesProperty().addListener((javafx.collections.ListChangeListener<Fixture>) c -> {
-            stage3DCanvas.updateSelection(rigService.getSelectedFixtures());
             if (rightDockView != null) {
                 rightDockView.syncExplorerSelection();
             }
         });
         rigService.selectedTrussProperty().addListener((obs, oldT, newT) -> {
-            if (newT != null) {
-                stage3DCanvas.updateSelection(java.util.List.of());
-            }
             if (rightDockView != null) {
                 rightDockView.syncExplorerSelection();
-            }
-        });
-
-        // Wire 3D Gizmo Arrow translation directly to rigService & inspector in-place (no UI rebuild)
-        stage3DCanvas.setFixturesModifiedListener(modifiedList -> {
-            for (Fixture f : modifiedList) {
-                rigService.updateFixture(f, f);
-            }
-            Fixture lead = stage3DCanvas.getLeadFixture();
-            if (lead != null && rightDockView != null) {
-                rightDockView.getInspector().syncFromModel(lead);
             }
         });
 
@@ -138,24 +126,24 @@ public class Artnet2viewApplication extends Application {
         HBox header = createHeader();
         root.setTop(header);
 
-        // Real-time ~60 FPS Render Loop (rate-limited for Linux/prism.vsync=false smoothness)
-        this.renderLoop = new AnimationTimer() {
+        // Demo Timer for animated lighting patterns when Demo Mode is active
+        this.demoTimer = new AnimationTimer() {
             private long lastFrameNanos = 0L;
 
             @Override
             public void handle(long now) {
-                if (now - lastFrameNanos < 15_500_000L) {
+                if (now - lastFrameNanos < 16_000_000L) {
                     return;
                 }
                 lastFrameNanos = now;
                 if (demoModeActive) {
                     runDemoFrame();
                 }
-                stage3DCanvas.renderDmxFrame(artNetService.getBuffer());
             }
         };
-        this.renderLoop.start();
+        this.demoTimer.start();
 
+        // Modal Overlay Pane
         overlayPane = new StackPane();
         overlayPane.setStyle("-fx-background-color: rgba(0, 0, 0, 0.65);");
         overlayPane.setAlignment(Pos.CENTER);
@@ -177,12 +165,10 @@ public class Artnet2viewApplication extends Application {
                 return;
             }
 
-            // Do not intercept shortcuts when an overlay dialog is open
             if (overlayPane.isVisible()) {
                 return;
             }
 
-            // Do not intercept shortcuts when typing in a text field
             if (scene.getFocusOwner() instanceof javafx.scene.control.TextInputControl) {
                 return;
             }
@@ -229,6 +215,12 @@ public class Artnet2viewApplication extends Application {
         primaryStage.show();
     }
 
+    private void onFixtureUpdated(Fixture fixture) {
+        if (visualizerService != null) {
+            visualizerService.updateProject(rigService.getActiveProject());
+        }
+    }
+
     private void initDefaultStage() {
         RigProject project = rigService.getActiveProject();
         project.clearAll();
@@ -236,29 +228,28 @@ public class Artnet2viewApplication extends Application {
     }
 
     private void reloadStageFromProject() {
-        stage3DCanvas.clearStage();
         RigProject project = rigService.getActiveProject();
 
-        for (TrussElement truss : project.getTrusses()) {
-            stage3DCanvas.addTruss(truss);
-        }
-        for (Fixture fix : project.getFixtures()) {
-            stage3DCanvas.addFixture(fix);
+        if (visualizerService != null) {
+            visualizerService.updateProject(project);
         }
 
-        stage3DCanvas.updateSelection(rigService.getSelectedFixtures());
+        if (renderControlView != null && project != null) {
+            renderControlView.setProjectSummary(project.getName(), project.getFixtures().size(), project.getTrusses().size());
+        }
+
         if (rightDockView != null) {
             rightDockView.rebuildExplorer();
         }
     }
 
     private HBox createHeader() {
-        HBox header = new HBox(10);
+        HBox header = new HBox(12);
         header.setAlignment(Pos.CENTER_LEFT);
         header.setPadding(new Insets(8, 16, 8, 16));
         header.setStyle("-fx-background-color: " + ThemeConstants.BG_CARD + "; -fx-border-color: " + ThemeConstants.BORDER_COLOR + "; -fx-border-width: 0 0 1 0;");
 
-        // Brand & Title Button with Dropdown Menu (matching JDMX)
+        // Brand & Title Button with Dropdown Menu
         Button brandBtn = new Button("artnet2view");
         brandBtn.setGraphic(LucideIcon.create(LucideIcon.BOX, 18, "#FFFFFF"));
         brandBtn.getStyleClass().add("brand-button");
@@ -295,24 +286,6 @@ public class Artnet2viewApplication extends Application {
             System.exit(0);
         });
 
-        // View Presets
-        HBox presets = new HBox(4);
-        presets.setAlignment(Pos.CENTER_LEFT);
-
-        Button btn3d = new Button("3D");
-        btn3d.setOnAction(e -> stage3DCanvas.getCameraController().resetView());
-
-        Button btnTop = new Button("Top");
-        btnTop.setOnAction(e -> stage3DCanvas.getCameraController().setTopView());
-
-        Button btnFront = new Button("Front");
-        btnFront.setOnAction(e -> stage3DCanvas.getCameraController().setFrontView());
-
-        Button btnSide = new Button("Side");
-        btnSide.setOnAction(e -> stage3DCanvas.getCameraController().setSideView());
-
-        presets.getChildren().addAll(btn3d, btnTop, btnFront, btnSide);
-
         // Demo Mode Toggle Button
         ToggleButton demoBtn = new ToggleButton("Demo Mode");
         demoBtn.setOnAction(e -> {
@@ -335,15 +308,16 @@ public class Artnet2viewApplication extends Application {
         statusDot.setStyle("-fx-text-fill: " + ThemeConstants.STATUS_ONLINE + "; -fx-font-size: 10px;");
         Label telemetryText = new Label("UDP: 6454 • 0 FPS");
         telemetryText.setStyle("-fx-font-size: 11px; -fx-text-fill: #B0BEC5;");
-        artNetService.fpsProperty().addListener((obs, oldVal, newVal) ->
-                telemetryText.setText(String.format("UDP: %d • %.0f FPS", artNetService.getPort(), newVal.doubleValue()))
-        );
+        artNetService.fpsProperty().addListener((obs, oldVal, newVal) -> {
+            telemetryText.setText(String.format("UDP: %d • %.0f FPS", artNetService.getPort(), newVal.doubleValue()));
+            if (renderControlView != null) {
+                renderControlView.setArtNetStatistics(newVal.intValue(), 1);
+            }
+        });
         telemetry.getChildren().addAll(statusDot, telemetryText);
 
         header.getChildren().addAll(
                 brandBtn,
-                new Separator(javafx.geometry.Orientation.VERTICAL),
-                presets,
                 new Separator(javafx.geometry.Orientation.VERTICAL),
                 demoBtn,
                 spacer,
@@ -377,8 +351,11 @@ public class Artnet2viewApplication extends Application {
     }
 
     private void shutdown() {
-        if (renderLoop != null) {
-            renderLoop.stop();
+        if (visualizerService != null) {
+            visualizerService.stopVisualizer();
+        }
+        if (demoTimer != null) {
+            demoTimer.stop();
         }
         if (artNetService != null) {
             artNetService.stop();
