@@ -1,21 +1,20 @@
 package de.exit.artnet2view.ui.opengl;
 
 import de.exit.artnet2view.core.artnet.DmxUniverseBuffer;
-import de.exit.artnet2view.core.dmx.ChannelMapping;
 import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.RigProject;
 import de.exit.artnet2view.core.model.TrussElement;
+import de.exit.artnet2view.core.model.TrussType;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
-import org.lwjgl.glfw.GLFWCursorPosCallback;
 import org.lwjgl.glfw.GLFWErrorCallback;
-import org.lwjgl.glfw.GLFWMouseButtonCallback;
-import org.lwjgl.glfw.GLFWScrollCallback;
 import org.lwjgl.opengl.GL;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -27,7 +26,7 @@ import static org.lwjgl.system.MemoryUtil.NULL;
 /**
  * Top-level GLFW OpenGL 3.3 Core Profile 3D window for the stage visualizer.
  * Renders the stage floor with unbounded multi-spotlight Blinn-Phong shading,
- * volumetric additive light cones, trusses, and fixtures.
+ * realistic F34 aluminum 4-point truss models, volumetric light beams, and floor projection spots.
  */
 public class LwjglStageWindow {
 
@@ -98,7 +97,7 @@ public class LwjglStageWindow {
             glEnable(GL_MULTISAMPLE);
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-            glClearColor(0.07f, 0.07f, 0.08f, 1.0f);
+            glClearColor(0.06f, 0.06f, 0.07f, 1.0f);
 
             renderLoop();
         } finally {
@@ -152,6 +151,9 @@ public class LwjglStageWindow {
         Mesh beamMesh = PrimitiveMeshFactory.createLightCone(36, 1.0f, 1.0f);
         Mesh discMesh = PrimitiveMeshFactory.createCircleDisc(36, 1.0f);
 
+        // Cached F34 4-Point Aluminum Truss 3D Meshes
+        Map<TrussType, Mesh> trussMeshes = new EnumMap<>(TrussType.class);
+
         Shader floorShader = new Shader(StageShaders.FLOOR_VERTEX_SHADER, StageShaders.FLOOR_FRAGMENT_SHADER);
         Shader solidShader = new Shader(StageShaders.SOLID_VERTEX_SHADER, StageShaders.SOLID_FRAGMENT_SHADER);
         Shader beamShader = new Shader(StageShaders.BEAM_VERTEX_SHADER, StageShaders.BEAM_FRAGMENT_SHADER);
@@ -178,7 +180,7 @@ public class LwjglStageWindow {
             floorShader.setUniform("uView", view);
             floorShader.setUniform("uProjection", proj);
             floorShader.setUniform("uViewPos", camPos);
-            floorShader.setUniform("uBaseColor", 0.09f, 0.09f, 0.11f);
+            floorShader.setUniform("uBaseColor", 0.08f, 0.08f, 0.10f);
 
             modelMatrix.identity();
             floorShader.setUniform("uModel", modelMatrix);
@@ -187,15 +189,15 @@ public class LwjglStageWindow {
             for (Fixture f : fixtures) {
                 if (spotIndex >= 64) break;
 
-                FixtureLightState state = evaluateFixtureState(f);
-                if (state.intensity > 0.002f) {
+                FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
+                if (state.intensity() > 0.002f) {
                     String prefix = "uSpotlights[" + spotIndex + "].";
-                    floorShader.setUniform(prefix + "position", state.worldPos);
-                    floorShader.setUniform(prefix + "direction", state.direction);
-                    floorShader.setUniform(prefix + "color", state.color);
-                    floorShader.setUniform(prefix + "intensity", state.intensity);
-                    floorShader.setUniform(prefix + "innerCutoff", (float) Math.cos(Math.toRadians(state.beamAngle * 0.4)));
-                    floorShader.setUniform(prefix + "outerCutoff", (float) Math.cos(Math.toRadians(state.beamAngle * 0.5)));
+                    floorShader.setUniform(prefix + "position", state.worldPos());
+                    floorShader.setUniform(prefix + "direction", state.direction());
+                    floorShader.setUniform(prefix + "color", state.color());
+                    floorShader.setUniform(prefix + "intensity", state.intensity());
+                    floorShader.setUniform(prefix + "innerCutoff", (float) Math.cos(Math.toRadians(state.beamAngle() * 0.4)));
+                    floorShader.setUniform(prefix + "outerCutoff", (float) Math.cos(Math.toRadians(state.beamAngle() * 0.5)));
                     floorShader.setUniform(prefix + "range", 35.0f);
                     spotIndex++;
                 }
@@ -203,73 +205,78 @@ public class LwjglStageWindow {
             floorShader.setUniform("uNumSpotlights", spotIndex);
             floorMesh.render();
 
-            // 2. Render Trusses and Fixture Bodies
+            // 2. Render Realistic F34 Aluminum Trusses and Fixture Bodies
             solidShader.use();
             solidShader.setUniform("uView", view);
             solidShader.setUniform("uProjection", proj);
 
-            // Render Trusses
+            // Render F34 Aluminum Trusses (Silver Metallic)
+            solidShader.setUniform("uColor", 0.70f, 0.74f, 0.78f);
             for (TrussElement t : trusses) {
-                solidShader.setUniform("uColor", 0.35f, 0.35f, 0.38f);
-                float len = (float) t.type().getLengthMeters();
+                Mesh tMesh = trussMeshes.computeIfAbsent(t.type(), type -> TrussMeshFactory.buildTrussMeshData(type).createMesh());
+                float tx = (float) t.transform().x();
+                float ty = (float) -t.transform().y(); // Invert Y: negative Y in model is positive height in world!
+                float tz = (float) t.transform().z();
+
                 modelMatrix.identity()
-                        .translate((float) t.transform().x(), (float) t.transform().y(), (float) t.transform().z())
+                        .translate(tx, ty, tz)
                         .rotateY((float) Math.toRadians(t.transform().yaw()))
-                        .scale(len, 0.35f, 0.35f);
+                        .rotateX((float) Math.toRadians(-t.transform().pitch()));
                 solidShader.setUniform("uModel", modelMatrix);
-                cubeMesh.render();
+                tMesh.render();
             }
 
-            // Render Fixture Bodies
+            // Render Fixture Bodies (Matte Dark Gray)
+            solidShader.setUniform("uColor", 0.18f, 0.18f, 0.20f);
             for (Fixture f : fixtures) {
-                solidShader.setUniform("uColor", 0.15f, 0.15f, 0.16f);
+                FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
                 modelMatrix.identity()
-                        .translate((float) f.transform().x(), (float) f.transform().y(), (float) f.transform().z())
-                        .rotateY((float) Math.toRadians(f.transform().yaw()))
-                        .rotateX((float) Math.toRadians(f.transform().pitch()))
-                        .scale(0.35f, 0.35f, 0.35f);
+                        .translate(state.worldPos())
+                        .rotateY((float) Math.toRadians(state.yaw()))
+                        .rotateX((float) Math.toRadians(-state.pitch()))
+                        .scale(0.32f, 0.32f, 0.32f);
                 solidShader.setUniform("uModel", modelMatrix);
                 cubeMesh.render();
             }
 
             // 3. Render Volumetric Beams & Floor Spots (Additive Blending)
+            glDisable(GL_CULL_FACE);
             glEnable(GL_BLEND);
             glBlendFunc(GL_SRC_ALPHA, GL_ONE);
             glDepthMask(false); // Disable depth write for transparent volumetric cones
 
             for (Fixture f : fixtures) {
-                FixtureLightState state = evaluateFixtureState(f);
-                if (state.intensity <= 0.002f) continue;
+                FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
+                if (state.intensity() <= 0.002f) continue;
 
                 // Render Volumetric Beam Cone
                 beamShader.use();
                 beamShader.setUniform("uView", view);
                 beamShader.setUniform("uProjection", proj);
                 beamShader.setUniform("uViewPos", camPos);
-                beamShader.setUniform("uColor", state.color);
-                beamShader.setUniform("uIntensity", state.intensity);
-                beamShader.setUniform("uBeamLength", state.beamLength);
+                beamShader.setUniform("uColor", state.color());
+                beamShader.setUniform("uIntensity", state.intensity());
 
-                // Orient cone along beam direction
+                // Orient cone apex at fixture head and extend along direction
                 modelMatrix.identity()
-                        .translate(state.worldPos)
-                        .rotateY((float) Math.toRadians(state.yaw))
-                        .rotateX((float) Math.toRadians(state.pitch))
-                        .scale(state.baseRadius, state.beamLength, state.baseRadius);
+                        .translate(state.worldPos())
+                        .rotateY((float) Math.toRadians(state.yaw()))
+                        .rotateX((float) Math.toRadians(-state.pitch()))
+                        .scale(state.baseRadius(), state.beamLength(), state.baseRadius());
                 beamShader.setUniform("uModel", modelMatrix);
                 beamMesh.render();
 
                 // Render Luminous Floor Spot Disc if beam hits stage floor
-                if (state.hitsFloor) {
+                if (state.hitsFloor()) {
                     discShader.use();
                     discShader.setUniform("uView", view);
                     discShader.setUniform("uProjection", proj);
-                    discShader.setUniform("uColor", state.color);
-                    discShader.setUniform("uIntensity", state.intensity * 1.2f);
+                    discShader.setUniform("uColor", state.color());
+                    discShader.setUniform("uIntensity", state.intensity() * 1.5f);
 
                     modelMatrix.identity()
-                            .translate(state.floorHitPos)
-                            .scale(state.baseRadius, 1.0f, state.baseRadius);
+                            .translate(state.floorHitPos())
+                            .scale(state.baseRadius(), 1.0f, state.baseRadius());
                     discShader.setUniform("uModel", modelMatrix);
                     discMesh.render();
                 }
@@ -287,72 +294,14 @@ public class LwjglStageWindow {
         cubeMesh.cleanup();
         beamMesh.cleanup();
         discMesh.cleanup();
+        for (Mesh tm : trussMeshes.values()) {
+            tm.cleanup();
+        }
 
         floorShader.cleanup();
         solidShader.cleanup();
         beamShader.cleanup();
         discShader.cleanup();
-    }
-
-    private FixtureLightState evaluateFixtureState(Fixture f) {
-        FixtureLightState state = new FixtureLightState();
-
-        int universe = f.universe();
-        int channel = f.startChannel();
-        int dimmer = dmxBuffer != null ? dmxBuffer.getChannel(universe, channel) : 0;
-        int r = dmxBuffer != null ? dmxBuffer.getChannel(universe, channel + 1) : 255;
-        int g = dmxBuffer != null ? dmxBuffer.getChannel(universe, channel + 2) : 255;
-        int b = dmxBuffer != null ? dmxBuffer.getChannel(universe, channel + 3) : 255;
-        int w = dmxBuffer != null ? dmxBuffer.getChannel(universe, channel + 4) : 0;
-        int a = dmxBuffer != null ? dmxBuffer.getChannel(universe, channel + 5) : 0; // Amber
-
-        float normDimmer = dimmer / 255.0f;
-        float normR = r / 255.0f;
-        float normG = g / 255.0f;
-        float normB = b / 255.0f;
-        float normW = w / 255.0f;
-        float normA = a / 255.0f;
-
-        // Color mixing with White and Amber enhancement
-        float finalR = Math.min(1.0f, normR + normW * 0.7f + normA * 1.0f);
-        float finalG = Math.min(1.0f, normG + normW * 0.7f + normA * 0.75f);
-        float finalB = Math.min(1.0f, normB + normW * 0.7f + normA * 0.05f);
-
-        state.color.set(finalR, finalG, finalB);
-        state.intensity = normDimmer;
-        state.beamAngle = (float) (f.beamAngle() > 0 ? f.beamAngle() : 25.0);
-
-        float fx = (float) f.transform().x();
-        float fy = (float) f.transform().y();
-        float fz = (float) f.transform().z();
-        state.worldPos.set(fx, fy, fz);
-
-        // Rotation angles
-        float rotX = (float) f.transform().pitch();
-        float rotY = (float) f.transform().yaw();
-        state.pitch = rotX;
-        state.yaw = rotY;
-
-        // Direction vector (default pointing down -Y)
-        Vector3f dir = new Vector3f(0.0f, -1.0f, 0.0f);
-        dir.rotateX((float) Math.toRadians(rotX));
-        dir.rotateY((float) Math.toRadians(rotY));
-        state.direction.set(dir.normalize());
-
-        // Floor collision calculation
-        if (state.direction.y < -0.01f) {
-            float t = -fy / state.direction.y;
-            state.beamLength = Math.max(0.1f, t);
-            state.floorHitPos.set(fx + t * state.direction.x, 0.005f, fz + t * state.direction.z);
-            state.baseRadius = (float) Math.tan(Math.toRadians(state.beamAngle * 0.5)) * state.beamLength;
-            state.hitsFloor = true;
-        } else {
-            state.beamLength = 22.0f;
-            state.baseRadius = (float) Math.tan(Math.toRadians(state.beamAngle * 0.5)) * state.beamLength;
-            state.hitsFloor = false;
-        }
-
-        return state;
     }
 
     private void cleanup() {
@@ -365,19 +314,5 @@ public class LwjglStageWindow {
         if (callback != null) {
             callback.free();
         }
-    }
-
-    private static class FixtureLightState {
-        final Vector3f worldPos = new Vector3f();
-        final Vector3f direction = new Vector3f();
-        final Vector3f color = new Vector3f(1.0f);
-        final Vector3f floorHitPos = new Vector3f();
-        float intensity = 0.0f;
-        float beamAngle = 25.0f;
-        float beamLength = 10.0f;
-        float baseRadius = 1.0f;
-        float yaw = 0.0f;
-        float pitch = 0.0f;
-        boolean hitsFloor = false;
     }
 }

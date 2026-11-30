@@ -35,6 +35,7 @@ import javafx.stage.Stage;
 import javafx.util.Duration;
 
 import java.io.File;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -435,47 +436,50 @@ public class Artnet2viewApplication extends Application {
     }
 
     private void runDemoFrame() {
-        demoTick += 0.03;
+        demoTick += 0.04;
         DmxUniverseBuffer buf = artNetService.getBuffer();
+        RigProject project = rigService.getActiveProject();
 
-        // 4x U'King ZQ02040 Moving Heads (11 Channels: Pan, PanFine, Tilt, TiltFine, Speed, Dimmer, Strobe, R, G, B, W)
-        for (int i = 0; i < 4; i++) {
-            int start = 1 + (i * 11);
-            double panPhase = demoTick + (i * 0.8);
-            double tiltPhase = demoTick * 1.5 + (i * 0.4);
+        if (project != null && !project.getFixtures().isEmpty()) {
+            List<Fixture> list = project.getFixtures();
+            for (int i = 0; i < list.size(); i++) {
+                Fixture f = list.get(i);
+                int u = f.universe();
+                int start = f.startChannel();
+                double phase = demoTick + (i * 0.7);
 
-            int pan = (int) (128 + 90 * Math.sin(panPhase));
-            int tilt = (int) (128 + 60 * Math.cos(tiltPhase));
+                int r = (int) (127 + 127 * Math.sin(phase));
+                int g = (int) (127 + 127 * Math.sin(phase + 2.09));
+                int b = (int) (127 + 127 * Math.sin(phase + 4.18));
+                int a = (int) (80 + 80 * Math.cos(phase * 0.8));
 
-            buf.setChannel(0, start, pan);          // CH 1: Pan
-            buf.setChannel(0, start + 1, 0);        // CH 2: Pan Fine
-            buf.setChannel(0, start + 2, tilt);     // CH 3: Tilt
-            buf.setChannel(0, start + 3, 0);        // CH 4: Tilt Fine
-            buf.setChannel(0, start + 4, 0);        // CH 5: Speed
-            buf.setChannel(0, start + 5, 255);      // CH 6: Dimmer
-            buf.setChannel(0, start + 6, 0);        // CH 7: Strobe
-
-            double colorPhase = demoTick + (i * 1.2);
-            int r = (int) (127 + 127 * Math.sin(colorPhase));
-            int g = (int) (127 + 127 * Math.sin(colorPhase + 2.0));
-            int b = (int) (127 + 127 * Math.sin(colorPhase + 4.0));
-
-            buf.setChannel(0, start + 7, r);        // CH 8: Red
-            buf.setChannel(0, start + 8, g);        // CH 9: Green
-            buf.setChannel(0, start + 9, b);        // CH 10: Blue
-            buf.setChannel(0, start + 10, 0);       // CH 11: White
+                if (f.dmxMode() != null && f.dmxMode().getChannelCount() == 5) {
+                    // Cameo Flat Pro 7 (5CH: Red, Green, Blue, White, Amber)
+                    buf.setChannel(u, start, r);
+                    buf.setChannel(u, start + 1, g);
+                    buf.setChannel(u, start + 2, b);
+                    buf.setChannel(u, start + 3, 30);
+                    buf.setChannel(u, start + 4, a);
+                } else if (f.type().isMovingHead()) {
+                    int pan = (int) (128 + 90 * Math.sin(demoTick + i * 0.8));
+                    int tilt = (int) (128 + 60 * Math.cos(demoTick * 1.5 + i * 0.4));
+                    buf.setChannel(u, start, pan);
+                    buf.setChannel(u, start + 1, 0);
+                    buf.setChannel(u, start + 2, tilt);
+                    buf.setChannel(u, start + 3, 0);
+                    buf.setChannel(u, start + 4, 0);
+                    buf.setChannel(u, start + 5, 255); // Dimmer
+                    buf.setChannel(u, start + 6, 0);   // Strobe
+                    buf.setChannel(u, start + 7, r);
+                    buf.setChannel(u, start + 8, g);
+                    buf.setChannel(u, start + 9, b);
+                    buf.setChannel(u, start + 10, 0);
+                } else {
+                    buf.setChannel(u, start, r);
+                    buf.setChannel(u, start + 1, g);
+                    buf.setChannel(u, start + 2, b);
+                }
+            }
         }
-
-        // Par Left (CH 45)
-        buf.setChannel(0, 45, 200);
-        buf.setChannel(0, 47, 255);
-        buf.setChannel(0, 48, 150);
-        buf.setChannel(0, 49, 50);
-
-        // Par Right (CH 53)
-        buf.setChannel(0, 53, 200);
-        buf.setChannel(0, 55, 50);
-        buf.setChannel(0, 56, 220);
-        buf.setChannel(0, 57, 255);
     }
 }

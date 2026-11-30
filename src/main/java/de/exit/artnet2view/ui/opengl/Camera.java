@@ -9,10 +9,10 @@ import org.joml.Vector3f;
  */
 public class Camera {
 
-    private final Vector3f target = new Vector3f(0.0f, 1.5f, 0.0f);
-    private float distance = 14.0f;
+    private final Vector3f target = new Vector3f(0.0f, 1.8f, 2.0f);
+    private float distance = 16.0f;
     private float yaw = 0.0f;     // Rotation in degrees around Y axis
-    private float pitch = 25.0f;  // Elevation in degrees above ground
+    private float pitch = 22.0f;  // Elevation in degrees above ground
     private float fov = 45.0f;    // Field of view in degrees
 
     private final Matrix4f viewMatrix = new Matrix4f();

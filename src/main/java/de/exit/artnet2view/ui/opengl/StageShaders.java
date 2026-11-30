@@ -162,16 +162,16 @@ public final class StageShaders {
             uniform vec3 uViewPos;
             
             void main() {
-                float t = clamp(-LocalPos.y / max(uBeamLength, 0.01), 0.0, 1.0);
-                float lengthFade = 1.0 - t * 0.65;
+                float t = clamp(-LocalPos.y, 0.0, 1.0);
+                float lengthFade = 1.0 - t * 0.45;
                 
                 vec3 viewDir = normalize(uViewPos - WorldPos);
                 vec3 norm = normalize(Normal);
                 float rim = 1.0 - abs(dot(viewDir, norm));
-                float rimFactor = pow(rim, 1.3);
+                float rimFactor = pow(rim, 1.2);
                 
-                float alpha = uIntensity * lengthFade * (0.12 + 0.38 * rimFactor);
-                alpha = clamp(alpha, 0.0, 0.85);
+                float alpha = uIntensity * lengthFade * (0.35 + 0.50 * rimFactor);
+                alpha = clamp(alpha, 0.0, 0.95);
                 
                 FragColor = vec4(uColor * alpha, alpha);
             }
