@@ -215,10 +215,15 @@ public class A2vProjectService {
                 gigastrobeMode
         ));
 
-        // 7. Fronttraverse unten: 4x weiß (COBPAR70WH) & 6x schwarz (COBPAR90T/BK & COBPAR65T)
+        // 7. Fronttraverse unten (12 Scheinwerfer exakt symmetrisch von links nach rechts)
         de.exit.artnet2view.core.fixture.DmxMode cobWhite2Ch = new de.exit.artnet2view.core.fixture.DmxMode("2 Channel", java.util.List.of(
                 new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Dimmer", de.exit.artnet2view.core.fixture.ChannelType.DIMMER, 0, false),
                 new de.exit.artnet2view.core.fixture.ChannelDefinition(2, "Strobe", de.exit.artnet2view.core.fixture.ChannelType.SHUTTER, 0, false)
+        ));
+        de.exit.artnet2view.core.fixture.DmxMode cob100w3Ch = new de.exit.artnet2view.core.fixture.DmxMode("3 Channel", java.util.List.of(
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Dimmer", de.exit.artnet2view.core.fixture.ChannelType.DIMMER, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(2, "Dimmer Delay", de.exit.artnet2view.core.fixture.ChannelType.SPEED, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(3, "Strobe", de.exit.artnet2view.core.fixture.ChannelType.SHUTTER, 0, false)
         ));
         de.exit.artnet2view.core.fixture.DmxMode cobRgb6Ch = new de.exit.artnet2view.core.fixture.DmxMode("6 Channel", java.util.List.of(
                 new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Master Dimmer", de.exit.artnet2view.core.fixture.ChannelType.DIMMER, 0, false),
@@ -231,16 +236,18 @@ public class A2vProjectService {
 
         record FrontSpotSpec(double x, String name, de.exit.artnet2view.core.fixture.DmxMode mode, int startCh, double pitch) {}
         java.util.List<FrontSpotSpec> frontSpots = java.util.List.of(
-                new FrontSpotSpec(-5.00, "INVOLIGHT - COBPAR70WH (1)", cobWhite2Ch, 43, 45.0),
-                new FrontSpotSpec(-4.20, "INVOLIGHT - COBPAR90T/BK (1)", cobRgb6Ch, 45, 45.0),
-                new FrontSpotSpec(-3.10, "INVOLIGHT - COBPAR65T (1)", cobRgb6Ch, 51, 45.0),
-                new FrontSpotSpec(-2.00, "INVOLIGHT - COBPAR90T/BK (2)", cobRgb6Ch, 57, 45.0),
-                new FrontSpotSpec(-0.80, "INVOLIGHT - COBPAR70WH (2)", cobWhite2Ch, 63, 40.0),
-                new FrontSpotSpec(0.10, "INVOLIGHT - COBPAR70WH (3)", cobWhite2Ch, 65, 40.0),
-                new FrontSpotSpec(1.30, "INVOLIGHT - COBPAR90T/BK (3)", cobRgb6Ch, 67, 45.0),
-                new FrontSpotSpec(2.50, "INVOLIGHT - COBPAR65T (2)", cobRgb6Ch, 73, 45.0),
+                new FrontSpotSpec(-5.70, "INVOLIGHT - COBPAR65T (1)", cobRgb6Ch, 43, 45.0),
+                new FrontSpotSpec(-5.00, "INVOLIGHT - COBPAR70WH (1)", cobWhite2Ch, 49, 45.0),
+                new FrontSpotSpec(-4.15, "INVOLIGHT - COBPAR90T/BK (1)", cobRgb6Ch, 51, 45.0),
+                new FrontSpotSpec(-3.10, "INVOLIGHT - COBPAR100W (1)", cob100w3Ch, 57, 45.0),
+                new FrontSpotSpec(-2.00, "INVOLIGHT - COBPAR90T/BK (2)", cobRgb6Ch, 60, 45.0),
+                new FrontSpotSpec(-0.80, "INVOLIGHT - COBPAR70WH (2)", cobWhite2Ch, 66, 40.0),
+                new FrontSpotSpec(0.10, "INVOLIGHT - COBPAR70WH (3)", cobWhite2Ch, 68, 40.0),
+                new FrontSpotSpec(1.30, "INVOLIGHT - COBPAR90T/BK (3)", cobRgb6Ch, 70, 45.0),
+                new FrontSpotSpec(2.50, "INVOLIGHT - COBPAR100W (2)", cob100w3Ch, 76, 45.0),
                 new FrontSpotSpec(3.60, "INVOLIGHT - COBPAR90T/BK (4)", cobRgb6Ch, 79, 45.0),
-                new FrontSpotSpec(4.70, "INVOLIGHT - COBPAR70WH (4)", cobWhite2Ch, 85, 45.0)
+                new FrontSpotSpec(4.70, "INVOLIGHT - COBPAR70WH (4)", cobWhite2Ch, 85, 45.0),
+                new FrontSpotSpec(5.65, "INVOLIGHT - COBPAR65T (2)", cobRgb6Ch, 87, 45.0)
         );
         for (int i = 0; i < frontSpots.size(); i++) {
             FrontSpotSpec spec = frontSpots.get(i);
