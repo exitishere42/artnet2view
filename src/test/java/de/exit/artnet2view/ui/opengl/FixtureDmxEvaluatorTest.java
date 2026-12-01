@@ -148,7 +148,33 @@ class FixtureDmxEvaluatorTest {
         assertThat(stateStrobeFlash.color().x).isGreaterThan(0.95f);
         assertThat(stateStrobeFlash.color().y).isGreaterThan(0.95f);
         assertThat(stateStrobeFlash.color().z).isGreaterThan(0.95f);
-        assertThat(stateStrobeFlash.beamLength()).isLessThanOrEqualTo(9.5f);
+        assertThat(stateStrobeFlash.hitsFloor()).isTrue();
+        assertThat(stateStrobeFlash.beamLength()).isGreaterThan(9.0f);
+    }
+
+    @Test
+    @DisplayName("Beams reach the stage floor completely inside 28x18m bounds and stop when pointing into the void")
+    void beamHitsFloorInsideStageAndStopsInVoid() {
+        // 1. Beam pointing down within 28x18m stage (x=0, y=-4.5->+4.5, pitch=60 -> hitZ ~7.79m <= 9.0m)
+        Fixture insideStage = new Fixture(11L, "Inside", FixtureType.LED_PAR, 0, 1, 3,
+                new Transform3D(0.0, -4.5, 0.0, 60.0, 0.0, 0.0), false, false, 30.0, null);
+        FixtureDmxEvaluator.LightState insideState = FixtureDmxEvaluator.evaluate(insideStage, null);
+        assertThat(insideState.hitsFloor()).isTrue();
+        assertThat(insideState.beamLength()).isGreaterThan(8.5f);
+
+        // 2. Beam pointing past stage edge into the void (x=0, z=5.0, pitch=60 -> hitZ ~12.79m > 9.0m)
+        Fixture outsideStage = new Fixture(12L, "Outside", FixtureType.LED_PAR, 0, 1, 3,
+                new Transform3D(0.0, -4.5, 5.0, 60.0, 0.0, 0.0), false, false, 30.0, null);
+        FixtureDmxEvaluator.LightState outsideState = FixtureDmxEvaluator.evaluate(outsideStage, null);
+        assertThat(outsideState.hitsFloor()).isFalse();
+        assertThat(outsideState.beamLength()).isEqualTo(FixtureDmxEvaluator.VOID_STOP_DISTANCE);
+
+        // 3. Beam pointing upwards into the sky/void (pitch=120)
+        Fixture skyward = new Fixture(13L, "Skyward", FixtureType.LED_PAR, 0, 1, 3,
+                new Transform3D(0.0, -4.5, 0.0, 120.0, 0.0, 0.0), false, false, 30.0, null);
+        FixtureDmxEvaluator.LightState skyState = FixtureDmxEvaluator.evaluate(skyward, null);
+        assertThat(skyState.hitsFloor()).isFalse();
+        assertThat(skyState.beamLength()).isEqualTo(FixtureDmxEvaluator.VOID_STOP_DISTANCE);
     }
 
     @Test

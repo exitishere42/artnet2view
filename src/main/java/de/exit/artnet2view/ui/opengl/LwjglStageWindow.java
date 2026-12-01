@@ -146,7 +146,10 @@ public class LwjglStageWindow {
     }
 
     private void renderLoop() {
-        Mesh floorMesh = PrimitiveMeshFactory.createStageFloor(28.0f, 18.0f);
+        Mesh floorMesh = PrimitiveMeshFactory.createStageFloor(
+                FixtureDmxEvaluator.STAGE_FLOOR_WIDTH,
+                FixtureDmxEvaluator.STAGE_FLOOR_DEPTH
+        );
         Mesh beamMesh = PrimitiveMeshFactory.createLightFrustum(36);
         Mesh discMesh = PrimitiveMeshFactory.createCircleDisc(36, 1.0f);
 

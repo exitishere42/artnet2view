@@ -16,6 +16,12 @@ import org.joml.Vector3f;
  */
 public final class FixtureDmxEvaluator {
 
+    public static final float STAGE_FLOOR_WIDTH = 28.0f;
+    public static final float STAGE_FLOOR_DEPTH = 18.0f;
+    public static final float STAGE_HALF_WIDTH = STAGE_FLOOR_WIDTH * 0.5f;
+    public static final float STAGE_HALF_DEPTH = STAGE_FLOOR_DEPTH * 0.5f;
+    public static final float VOID_STOP_DISTANCE = 14.0f;
+
     private FixtureDmxEvaluator() {
     }
 
@@ -182,7 +188,6 @@ public final class FixtureDmxEvaluator {
         }
 
         float beamAngle = (float) (fixture.beamAngle() > 0 ? fixture.beamAngle() : 28.0f);
-        float maxBeamRange = isStrobeFixture ? 9.5f : 22.0f;
 
         // Position in OpenGL world: Y is inverted (+Y is up in OpenGL, -Y was up in JavaFX)
         float wx = (float) fixture.transform().x();
@@ -218,18 +223,20 @@ public final class FixtureDmxEvaluator {
 
         if (direction.y < -0.01f && wy > 0.001f) {
             float t = wy / -direction.y;
-            if (t <= maxBeamRange) {
+            float hitX = wx + direction.x * t;
+            float hitZ = wz + direction.z * t;
+            if (Math.abs(hitX) <= STAGE_HALF_WIDTH && Math.abs(hitZ) <= STAGE_HALF_DEPTH) {
                 beamLength = Math.max(0.1f, t);
-                floorHitPos.set(wx + direction.x * t, 0.005f, wz + direction.z * t);
+                floorHitPos.set(hitX, 0.005f, hitZ);
                 baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
                 hitsFloor = true;
             } else {
-                beamLength = maxBeamRange;
+                beamLength = VOID_STOP_DISTANCE;
                 baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
                 hitsFloor = false;
             }
         } else {
-            beamLength = maxBeamRange;
+            beamLength = VOID_STOP_DISTANCE;
             baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
             hitsFloor = false;
         }
