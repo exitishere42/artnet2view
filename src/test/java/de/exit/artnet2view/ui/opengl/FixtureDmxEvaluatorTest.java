@@ -131,9 +131,49 @@ class FixtureDmxEvaluatorTest {
         assertThat(state100.color().y).isBetween(0.70f, 0.85f);
         assertThat(state100.color().z).isBetween(0.40f, 0.58f);
 
-        // Gigastrobe stays cool/neutral xenon white
-        assertThat(stateStrobe.color().x).isGreaterThan(0.95f);
-        assertThat(stateStrobe.color().y).isGreaterThan(0.95f);
-        assertThat(stateStrobe.color().z).isGreaterThan(0.95f);
+        // Gigastrobe stays cool/neutral xenon white when flash rate > 10 during flash phase
+        buffer.setChannel(0, 6, 255); // Dimmer = 255
+        buffer.setChannel(0, 5, 128); // Flash rate = 128
+        FixtureDmxEvaluator.LightState stateStrobeFlash = FixtureDmxEvaluator.evaluate(
+                new Fixture(3L, "EUROLIGHT - DMX-Gigastrobe", FixtureType.LED_BAR, 0, 5, 2,
+                        new Transform3D(0, -4.72, 0, 60, 0, 0), false, false, 50.0,
+                        new DmxMode("2 Channel", List.of(
+                                new ChannelDefinition(1, "Flash rate", ChannelType.SHUTTER, 0, false),
+                                new ChannelDefinition(2, "Dimmer", ChannelType.DIMMER, 0, false)
+                        ))),
+                buffer,
+                0.01
+        );
+        assertThat(stateStrobeFlash.intensity()).isGreaterThan(0.95f);
+        assertThat(stateStrobeFlash.color().x).isGreaterThan(0.95f);
+        assertThat(stateStrobeFlash.color().y).isGreaterThan(0.95f);
+        assertThat(stateStrobeFlash.color().z).isGreaterThan(0.95f);
+        assertThat(stateStrobeFlash.beamLength()).isLessThanOrEqualTo(9.5f);
+    }
+
+    @Test
+    @DisplayName("Gigastrobe stays dark at Flash rate 0 and pulses on/off at 1-12 Hz when Flash rate > 10")
+    void gigastrobeFlashesAccordingToShutterChannel() {
+        DmxMode strobeMode = new DmxMode("2 Channel", List.of(
+                new ChannelDefinition(1, "Flash rate", ChannelType.SHUTTER, 0, false),
+                new ChannelDefinition(2, "Dimmer", ChannelType.DIMMER, 0, false)
+        ));
+        Fixture gigastrobe = new Fixture(10L, "EUROLIGHT - DMX-Gigastrobe", FixtureType.LED_BAR, 0, 1, 2,
+                new Transform3D(0, -4.72, 0, 60, 0, 0), false, false, 50.0, strobeMode);
+
+        DmxUniverseBuffer buffer = new DmxUniverseBuffer();
+        buffer.setChannel(0, 1, 0);   // Flash rate = 0 -> off
+        buffer.setChannel(0, 2, 255); // Dimmer = 255
+
+        FixtureDmxEvaluator.LightState idleState = FixtureDmxEvaluator.evaluate(gigastrobe, buffer, 0.01);
+        assertThat(idleState.intensity()).isEqualTo(0.0f);
+
+        // Set Flash rate = 132 (~6.5 Hz, period ~0.154s): flash on at t=0.005s, off at t=0.08s
+        buffer.setChannel(0, 1, 132);
+        FixtureDmxEvaluator.LightState flashOn = FixtureDmxEvaluator.evaluate(gigastrobe, buffer, 0.005);
+        FixtureDmxEvaluator.LightState flashOff = FixtureDmxEvaluator.evaluate(gigastrobe, buffer, 0.08);
+
+        assertThat(flashOn.intensity()).isEqualTo(1.0f);
+        assertThat(flashOff.intensity()).isEqualTo(0.0f);
     }
 }

@@ -208,10 +208,10 @@ public class A2vProjectService {
                 0,
                 41,
                 2,
-                new de.exit.artnet2view.core.model.Transform3D(0.0, hangHeight - 0.22, 0.0, 75.0, 0.0, 0.0),
+                new de.exit.artnet2view.core.model.Transform3D(0.0, hangHeight - 0.22, 0.0, 60.0, 0.0, 0.0),
                 false,
                 false,
-                90.0,
+                50.0,
                 gigastrobeMode
         ));
 

@@ -49,13 +49,25 @@ public final class FixtureDmxEvaluator {
     }
 
     /**
-     * Evaluates the current light state of a fixture from DMX buffer and 3D transforms.
+     * Evaluates the current light state of a fixture from DMX buffer and 3D transforms using the system clock.
      *
      * @param fixture the fixture entity
      * @param buffer DMX buffer (can be null for offline evaluation)
      * @return fully computed light state
      */
     public static LightState evaluate(Fixture fixture, DmxUniverseBuffer buffer) {
+        return evaluate(fixture, buffer, System.nanoTime() / 1_000_000_000.0);
+    }
+
+    /**
+     * Evaluates the current light state of a fixture at an explicit timestamp in seconds (deterministic for testing).
+     *
+     * @param fixture     the fixture entity
+     * @param buffer      DMX buffer (can be null for offline evaluation)
+     * @param timeSeconds current time in seconds for shutter/strobe modulation
+     * @return fully computed light state
+     */
+    public static LightState evaluate(Fixture fixture, DmxUniverseBuffer buffer, double timeSeconds) {
         int universe = fixture.universe();
         int start = fixture.startChannel(); // 1-based start channel
 
@@ -69,6 +81,7 @@ public final class FixtureDmxEvaluator {
         int b = 255;
         int w = 0;
         int amber = 0;
+        int shutter = 0;
 
         DmxMode mode = fixture.dmxMode();
         if (mode != null) {
@@ -82,6 +95,7 @@ public final class FixtureDmxEvaluator {
             int bOff = mode.findChannelOffset(ChannelType.BLUE);
             int wOff = mode.findChannelOffset(ChannelType.WHITE);
             int amberOff = mode.findChannelOffset(ChannelType.AMBER);
+            int shutterOff = mode.findChannelOffset(ChannelType.SHUTTER);
 
             if (buffer != null) {
                 if (panOff >= 0) pan = buffer.getChannel(universe, start + panOff);
@@ -99,6 +113,7 @@ public final class FixtureDmxEvaluator {
                 b = (bOff >= 0) ? buffer.getChannel(universe, start + bOff) : defaultB;
                 w = (wOff >= 0) ? buffer.getChannel(universe, start + wOff) : 0;
                 amber = (amberOff >= 0) ? buffer.getChannel(universe, start + amberOff) : 0;
+                shutter = (shutterOff >= 0) ? buffer.getChannel(universe, start + shutterOff) : 0;
 
                 if (dimmerOff >= 0) {
                     dimmer = buffer.getChannel(universe, start + dimmerOff);
@@ -142,7 +157,32 @@ public final class FixtureDmxEvaluator {
         Vector3f color = new Vector3f(finalR, finalG, finalB);
 
         float intensity = dimmer / 255.0f;
+        boolean isStrobeFixture = fixture.name() != null
+                && fixture.name().toLowerCase(java.util.Locale.ROOT).contains("strobe");
+
+        if (isStrobeFixture) {
+            if (shutter <= 10) {
+                intensity = 0.0f;
+            } else {
+                // Eurolite DMX-Gigastrobe: 1 to 12 flashes per second (1-12 Hz), crisp 14% duty-cycle flash
+                double freqHz = 1.0 + ((shutter - 10) / 245.0) * 11.0;
+                double phase = (timeSeconds * freqHz) % 1.0;
+                if (phase < 0.0) phase += 1.0;
+                if (phase >= 0.14) {
+                    intensity = 0.0f;
+                }
+            }
+        } else if (shutter > 10) {
+            double freqHz = 1.0 + ((shutter - 10) / 245.0) * 11.0;
+            double phase = (timeSeconds * freqHz) % 1.0;
+            if (phase < 0.0) phase += 1.0;
+            if (phase >= 0.25) {
+                intensity = 0.0f;
+            }
+        }
+
         float beamAngle = (float) (fixture.beamAngle() > 0 ? fixture.beamAngle() : 28.0f);
+        float maxBeamRange = isStrobeFixture ? 9.5f : 22.0f;
 
         // Position in OpenGL world: Y is inverted (+Y is up in OpenGL, -Y was up in JavaFX)
         float wx = (float) fixture.transform().x();
@@ -178,12 +218,18 @@ public final class FixtureDmxEvaluator {
 
         if (direction.y < -0.01f && wy > 0.001f) {
             float t = wy / -direction.y;
-            beamLength = Math.max(0.1f, t);
-            floorHitPos.set(wx + direction.x * t, 0.005f, wz + direction.z * t);
-            baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
-            hitsFloor = true;
+            if (t <= maxBeamRange) {
+                beamLength = Math.max(0.1f, t);
+                floorHitPos.set(wx + direction.x * t, 0.005f, wz + direction.z * t);
+                baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
+                hitsFloor = true;
+            } else {
+                beamLength = maxBeamRange;
+                baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
+                hitsFloor = false;
+            }
         } else {
-            beamLength = 22.0f;
+            beamLength = maxBeamRange;
             baseRadius = (float) Math.tan(Math.toRadians(beamAngle * 0.5)) * beamLength;
             hitsFloor = false;
         }
