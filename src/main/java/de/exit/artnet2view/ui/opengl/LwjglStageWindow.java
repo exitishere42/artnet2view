@@ -42,7 +42,7 @@ public class LwjglStageWindow {
     private double lastMouseX = 0;
     private double lastMouseY = 0;
     private boolean leftMouseDown = false;
-    private boolean rightMouseDown = false;
+    private boolean middleMouseDown = false;
     private int windowWidth = 1280;
     private int windowHeight = 720;
 
@@ -116,8 +116,8 @@ public class LwjglStageWindow {
         glfwSetMouseButtonCallback(window, (win, button, action, mods) -> {
             if (button == GLFW_MOUSE_BUTTON_LEFT) {
                 leftMouseDown = (action == GLFW_PRESS);
-            } else if (button == GLFW_MOUSE_BUTTON_RIGHT) {
-                rightMouseDown = (action == GLFW_PRESS);
+            } else if (button == GLFW_MOUSE_BUTTON_MIDDLE) {
+                middleMouseDown = (action == GLFW_PRESS);
             }
         });
 
@@ -129,13 +129,13 @@ public class LwjglStageWindow {
 
             if (leftMouseDown) {
                 camera.onMouseDrag(dx, dy);
-            } else if (rightMouseDown) {
+            } else if (middleMouseDown) {
                 camera.onPan(dx, dy);
             }
         });
 
         glfwSetScrollCallback(window, (win, xoffset, yoffset) -> {
-            camera.onScroll((float) yoffset);
+            camera.onScroll((float) yoffset, (float) lastMouseX, (float) lastMouseY, windowWidth, windowHeight);
         });
 
         glfwSetKeyCallback(window, (win, key, scancode, action, mods) -> {

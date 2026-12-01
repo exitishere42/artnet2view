@@ -4,6 +4,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 /**
  * Unit tests for {@link Camera} 3D orbit and pan controls.
@@ -47,27 +48,27 @@ class CameraTest {
     }
 
     @Test
-    @DisplayName("Panning mouse up should pan camera target upwards (+Y)")
-    void panMouseUpMovesTargetUp() {
+    @DisplayName("Panning mouse up (grab-and-drag) should move scene up by shifting target down (-Y)")
+    void panMouseUpMovesSceneUp() {
         Camera camera = new Camera();
         float initialTargetY = camera.getTarget().y;
 
         // Moving mouse up has negative deltaY in window coordinates (deltaY = -20)
         camera.onPan(0.0f, -20.0f);
 
-        assertThat(camera.getTarget().y).isGreaterThan(initialTargetY);
+        assertThat(camera.getTarget().y).isLessThan(initialTargetY);
     }
 
     @Test
-    @DisplayName("Panning mouse down should pan camera target downwards (-Y)")
-    void panMouseDownMovesTargetDown() {
+    @DisplayName("Panning mouse down (grab-and-drag) should move scene down by shifting target up (+Y)")
+    void panMouseDownMovesSceneDown() {
         Camera camera = new Camera();
         float initialTargetY = camera.getTarget().y;
 
         // Moving mouse down has positive deltaY in window coordinates (deltaY = +20)
         camera.onPan(0.0f, 20.0f);
 
-        assertThat(camera.getTarget().y).isLessThan(initialTargetY);
+        assertThat(camera.getTarget().y).isGreaterThan(initialTargetY);
     }
 
     @Test
@@ -90,5 +91,59 @@ class CameraTest {
         camera.onScroll(-2.0f);
 
         assertThat(camera.getDistance()).isGreaterThan(initialDistance);
+    }
+
+    @Test
+    @DisplayName("Zooming in at right side of viewport shifts target towards cursor (+X)")
+    void scrollAtRightSideShiftsTargetRight() {
+        Camera camera = new Camera();
+        camera.updateMatrices(1280.0f / 720.0f);
+        float initialTargetX = camera.getTarget().x;
+        float initialDistance = camera.getDistance();
+
+        camera.onScroll(1.0f, 1100.0f, 360.0f, 1280, 720);
+
+        assertThat(camera.getDistance()).isLessThan(initialDistance);
+        assertThat(camera.getTarget().x).isGreaterThan(initialTargetX);
+    }
+
+    @Test
+    @DisplayName("Zooming in at left side of viewport shifts target towards cursor (-X)")
+    void scrollAtLeftSideShiftsTargetLeft() {
+        Camera camera = new Camera();
+        camera.updateMatrices(1280.0f / 720.0f);
+        float initialTargetX = camera.getTarget().x;
+
+        camera.onScroll(1.0f, 180.0f, 360.0f, 1280, 720);
+
+        assertThat(camera.getTarget().x).isLessThan(initialTargetX);
+    }
+
+    @Test
+    @DisplayName("Zooming in at viewport center keeps horizontal target centered")
+    void scrollAtCenterKeepsHorizontalTargetStable() {
+        Camera camera = new Camera();
+        camera.updateMatrices(1280.0f / 720.0f);
+
+        camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
+
+        assertThat(camera.getTarget().x).isCloseTo(0.0f, within(0.01f));
+    }
+
+    @Test
+    @DisplayName("Zooming clamps distance between 2.0 and 60.0")
+    void scrollRespectsMinAndMaxDistanceBounds() {
+        Camera camera = new Camera();
+        camera.updateMatrices(1280.0f / 720.0f);
+
+        for (int i = 0; i < 40; i++) {
+            camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
+        }
+        assertThat(camera.getDistance()).isEqualTo(2.0f);
+
+        for (int i = 0; i < 60; i++) {
+            camera.onScroll(-1.0f, 640.0f, 360.0f, 1280, 720);
+        }
+        assertThat(camera.getDistance()).isEqualTo(60.0f);
     }
 }
