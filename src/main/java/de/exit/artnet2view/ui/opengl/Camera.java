@@ -11,7 +11,7 @@ public class Camera {
 
     private static final float MIN_DISTANCE = 0.05f;
     private static final float MAX_DISTANCE = 100_000.0f;
-    private static final float ZOOM_DAMPING_SPEED = 16.0f;
+    private static final float ZOOM_DAMPING_SPEED = 6.5f;
 
     private final Vector3f target = new Vector3f(0.0f, 1.8f, 2.0f);
     private final Vector3f desiredTarget = new Vector3f(0.0f, 1.8f, 2.0f);
@@ -155,14 +155,14 @@ public class Camera {
         }
 
         float oldDesiredDistance = this.desiredDistance;
-        float zoomFactor = (float) Math.pow(0.92, scrollDelta);
+        float zoomFactor = (float) Math.pow(0.955, scrollDelta);
         float rawNewDistance = oldDesiredDistance * zoomFactor;
 
         if (scrollDelta > 0.0f && rawNewDistance <= MIN_DISTANCE) {
             this.desiredDistance = MIN_DISTANCE;
             Vector3f dollyDir = computeDollyDirection(mouseX, mouseY, viewportWidth, viewportHeight);
             if (dollyDir != null) {
-                float step = Math.max(0.08f, Math.abs(scrollDelta) * 0.20f);
+                float step = Math.max(0.05f, Math.abs(scrollDelta) * 0.12f);
                 desiredTarget.fma(step, dollyDir);
             }
             return;

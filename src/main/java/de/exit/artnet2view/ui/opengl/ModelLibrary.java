@@ -23,6 +23,15 @@ public final class ModelLibrary {
     private static final Logger log = LoggerFactory.getLogger(ModelLibrary.class);
     private static final String MODELS_BASE_PATH = "/de/exit/artnet2view/models/";
 
+    /**
+     * Lens aperture parameters for full-face volumetric beam emission.
+     *
+     * @param topRadius   radius of the beam at the fixture lens in meters
+     * @param lensOffsetY local Y offset of the front lens plane along -Y in meters
+     */
+    public record BeamOriginParams(float topRadius, float lensOffsetY) {
+    }
+
     private final Map<TrussType, Mesh> trussMeshes = new EnumMap<>(TrussType.class);
     private final Map<String, Mesh> namedFixtureMeshes = new HashMap<>();
     private Mesh movingHeadBaseMesh;
@@ -249,6 +258,32 @@ public final class ModelLibrary {
     public static ObjLoader.MeshData loadMovingHeadHeadData() {
         ObjLoader.MeshData loaded = tryLoadObjResource("uking_zq02040_head.obj");
         return loaded != null ? loaded : createFallbackCubeData();
+    }
+
+    /**
+     * Returns the lens aperture radius and front lens offset for full-face beam emission.
+     *
+     * @param fixture fixture instance
+     * @return beam origin parameters in meters
+     */
+    public static BeamOriginParams getBeamOriginParams(Fixture fixture) {
+        if (fixture != null && fixture.type() != null && fixture.type().isMovingHead()) {
+            return new BeamOriginParams(0.034f, -0.064f);
+        }
+        String resource = resolveFixtureModelResource(fixture);
+        if (resource == null) {
+            return new BeamOriginParams(0.080f, -0.150f);
+        }
+        return switch (resource) {
+            case "cameo_flat_pro_7.obj" -> new BeamOriginParams(0.098f, -0.068f);
+            case "involight_cobpar65t.obj" -> new BeamOriginParams(0.086f, -0.105f);
+            case "involight_cobpar70wh.obj" -> new BeamOriginParams(0.088f, -0.110f);
+            case "involight_cobpar90t_bk.obj" -> new BeamOriginParams(0.092f, -0.120f);
+            case "involight_cobpar100w.obj" -> new BeamOriginParams(0.098f, -0.132f);
+            case "stairville_duoblind_200_ww.obj" -> new BeamOriginParams(0.125f, -0.074f);
+            case "eurolight_dmx_gigastrobe.obj" -> new BeamOriginParams(0.145f, -0.065f);
+            default -> new BeamOriginParams(0.080f, -0.150f);
+        };
     }
 
     /**

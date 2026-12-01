@@ -72,7 +72,7 @@ class CameraTest {
     }
 
     private static void settleZoom(Camera camera) {
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < 90; i++) {
             camera.update(0.016f);
             camera.updateMatrices(1280.0f / 720.0f);
         }
@@ -154,7 +154,7 @@ class CameraTest {
         Camera camera = new Camera();
         camera.updateMatrices(1280.0f / 720.0f);
 
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 85; i++) {
             camera.onScroll(-1.0f, 640.0f, 360.0f, 1280, 720);
         }
         settleZoom(camera);
@@ -170,7 +170,7 @@ class CameraTest {
         Camera camera = new Camera();
         camera.updateMatrices(1280.0f / 720.0f);
 
-        for (int i = 0; i < 80; i++) {
+        for (int i = 0; i < 140; i++) {
             camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
             camera.update(0.016f);
             camera.updateMatrices(1280.0f / 720.0f);

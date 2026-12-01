@@ -127,6 +127,30 @@ class ModelLibraryTest {
     }
 
     @Test
+    @DisplayName("Every fixture type provides non-zero lens top radius and negative lens offset for full-aperture beam")
+    void beamOriginParamsMatchFixtureLenses() {
+        Fixture cameo = new Fixture(1L, "Cameo Flat Pro 7 (L1)", FixtureType.LED_PAR, 0, 1, 5,
+                new Transform3D(0, 0, 0, 0, 0, 0), false, false, 30.0, null);
+        Fixture cobPar = new Fixture(2L, "INVOLIGHT - COBPAR70WH (1)", FixtureType.LED_PAR, 0, 6, 2,
+                new Transform3D(0, 0, 0, 0, 0, 0), false, false, 60.0, null);
+        Fixture movingHead = new Fixture(3L, "UKing ZQ02040", FixtureType.MOVING_HEAD_ZQ02040, 0, 8, 11,
+                new Transform3D(0, 0, 0, 0, 0, 0), false, false, 13.0, null);
+
+        ModelLibrary.BeamOriginParams cameoParams = ModelLibrary.getBeamOriginParams(cameo);
+        ModelLibrary.BeamOriginParams cobParams = ModelLibrary.getBeamOriginParams(cobPar);
+        ModelLibrary.BeamOriginParams mhParams = ModelLibrary.getBeamOriginParams(movingHead);
+
+        assertThat(cameoParams.topRadius()).isGreaterThan(0.08f);
+        assertThat(cameoParams.lensOffsetY()).isLessThan(0.0f);
+
+        assertThat(cobParams.topRadius()).isGreaterThan(0.07f);
+        assertThat(cobParams.lensOffsetY()).isLessThan(-0.08f);
+
+        assertThat(mhParams.topRadius()).isBetween(0.025f, 0.05f);
+        assertThat(mhParams.lensOffsetY()).isLessThan(-0.04f);
+    }
+
+    @Test
     @DisplayName("Unmodeled fixture types fall back to unit cube with 0.32m scale")
     void unmodeledFixturesFallbackToScaledCube() {
         ObjLoader.MeshData data = ModelLibrary.loadFixtureMeshData(FixtureType.LED_BAR);

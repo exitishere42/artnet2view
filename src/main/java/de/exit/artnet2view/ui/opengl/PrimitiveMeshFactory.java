@@ -92,6 +92,68 @@ public final class PrimitiveMeshFactory {
     }
 
     /**
+     * Creates a unit volumetric light frustum cylinder from {@code y = 0.0} (lens plane)
+     * to {@code y = -1.0} (floor plane) with unit radius {@code 1.0} at both ends.
+     * The beam vertex shader scales the top and bottom radii dynamically per fixture.
+     *
+     * @param segments radial subdivision count (e.g. 36)
+     * @return indexed light frustum mesh
+     */
+    public static Mesh createLightFrustum(int segments) {
+        List<Float> vList = new ArrayList<>();
+        List<Integer> iList = new ArrayList<>();
+
+        float angleStep = (float) (2.0 * Math.PI / segments);
+
+        // Top ring (y = 0.0, indices 0 .. segments-1)
+        for (int i = 0; i < segments; i++) {
+            float angle = i * angleStep;
+            float nx = (float) Math.cos(angle);
+            float nz = (float) Math.sin(angle);
+            vList.add(nx); vList.add(0.0f); vList.add(nz);
+            vList.add(nx); vList.add(0.15f); vList.add(nz);
+        }
+
+        // Bottom ring (y = -1.0, indices segments .. 2*segments-1)
+        for (int i = 0; i < segments; i++) {
+            float angle = i * angleStep;
+            float nx = (float) Math.cos(angle);
+            float nz = (float) Math.sin(angle);
+            vList.add(nx); vList.add(-1.0f); vList.add(nz);
+            vList.add(nx); vList.add(0.15f); vList.add(nz);
+        }
+
+        // Side quads connecting top ring to bottom ring
+        for (int i = 0; i < segments; i++) {
+            int next = (i + 1) % segments;
+            int topCurr = i;
+            int topNext = next;
+            int botCurr = segments + i;
+            int botNext = segments + next;
+
+            iList.add(topCurr);
+            iList.add(botCurr);
+            iList.add(botNext);
+
+            iList.add(topCurr);
+            iList.add(botNext);
+            iList.add(topNext);
+        }
+
+        float[] vertices = new float[vList.size()];
+        for (int i = 0; i < vList.size(); i++) {
+            vertices[i] = vList.get(i);
+        }
+
+        int[] indices = new int[iList.size()];
+        for (int i = 0; i < iList.size(); i++) {
+            indices[i] = iList.get(i);
+        }
+
+        return new Mesh(vertices, indices);
+    }
+
+    /**
      * Creates a volumetric light cone mesh with apex at (0, 0, 0) extending downwards along -Y.
      *
      * @param segments radial subdivision count (e.g. 32)

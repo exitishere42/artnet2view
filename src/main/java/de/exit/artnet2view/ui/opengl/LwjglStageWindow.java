@@ -147,7 +147,7 @@ public class LwjglStageWindow {
 
     private void renderLoop() {
         Mesh floorMesh = PrimitiveMeshFactory.createStageFloor(28.0f, 18.0f);
-        Mesh beamMesh = PrimitiveMeshFactory.createLightCone(36, 1.0f, 1.0f);
+        Mesh beamMesh = PrimitiveMeshFactory.createLightFrustum(36);
         Mesh discMesh = PrimitiveMeshFactory.createCircleDisc(36, 1.0f);
 
         // Cached Wavefront OBJ and procedural 3D meshes for trusses and fixtures
@@ -280,20 +280,24 @@ public class LwjglStageWindow {
                 FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
                 if (state.intensity() <= 0.002f) continue;
 
-                // Render Volumetric Beam Cone
+                // Render Volumetric Beam Frustum starting across the full fixture lens
+                ModelLibrary.BeamOriginParams beamOrigin = ModelLibrary.getBeamOriginParams(f);
                 beamShader.use();
                 beamShader.setUniform("uView", view);
                 beamShader.setUniform("uProjection", proj);
                 beamShader.setUniform("uViewPos", camPos);
                 beamShader.setUniform("uColor", state.color());
                 beamShader.setUniform("uIntensity", state.intensity());
+                beamShader.setUniform("uTopRadius", beamOrigin.topRadius());
+                beamShader.setUniform("uBottomRadius", state.baseRadius());
+                beamShader.setUniform("uBeamLength", Math.max(0.2f, state.beamLength() + beamOrigin.lensOffsetY()));
+                beamShader.setUniform("uLensOffsetY", beamOrigin.lensOffsetY());
 
-                // Orient cone apex at fixture head and extend along direction
+                // Orient frustum from fixture lens along beam direction
                 modelMatrix.identity()
                         .translate(state.worldPos())
                         .rotateY((float) Math.toRadians(state.yaw()))
-                        .rotateX((float) Math.toRadians(-state.pitch()))
-                        .scale(state.baseRadius(), state.beamLength(), state.baseRadius());
+                        .rotateX((float) Math.toRadians(-state.pitch()));
                 beamShader.setUniform("uModel", modelMatrix);
                 beamMesh.render();
 

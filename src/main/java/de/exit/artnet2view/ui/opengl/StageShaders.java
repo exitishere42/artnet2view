@@ -135,14 +135,25 @@ public final class StageShaders {
             uniform mat4 uModel;
             uniform mat4 uView;
             uniform mat4 uProjection;
+            uniform float uTopRadius;
+            uniform float uBottomRadius;
+            uniform float uBeamLength;
+            uniform float uLensOffsetY;
             
             out vec3 LocalPos;
             out vec3 WorldPos;
             out vec3 Normal;
             
             void main() {
+                float t = clamp(-aPos.y, 0.0, 1.0);
+                float radius = mix(uTopRadius, uBottomRadius, t);
+                vec3 scaledPos = vec3(
+                    aPos.x * radius,
+                    uLensOffsetY + aPos.y * uBeamLength,
+                    aPos.z * radius
+                );
                 LocalPos = aPos;
-                WorldPos = vec3(uModel * vec4(aPos, 1.0));
+                WorldPos = vec3(uModel * vec4(scaledPos, 1.0));
                 Normal = mat3(transpose(inverse(uModel))) * aNormal;
                 gl_Position = uProjection * uView * vec4(WorldPos, 1.0);
             }
