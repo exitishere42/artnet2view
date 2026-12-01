@@ -36,6 +36,18 @@ public final class FixtureDmxEvaluator {
             boolean hitsFloor
     ) {}
 
+    private static boolean isWarmWhiteFixture(Fixture fixture) {
+        if (fixture == null || fixture.name() == null) {
+            return false;
+        }
+        String key = fixture.name().toLowerCase(java.util.Locale.ROOT);
+        return key.contains("cobpar70")
+                || key.contains("cobpar100")
+                || key.contains("duoblind")
+                || key.contains("warm")
+                || key.matches(".*\\bww\\b.*");
+    }
+
     /**
      * Evaluates the current light state of a fixture from DMX buffer and 3D transforms.
      *
@@ -77,9 +89,14 @@ public final class FixtureDmxEvaluator {
                 if (tiltOff >= 0) tilt = buffer.getChannel(universe, start + tiltOff);
                 if (tiltFineOff >= 0) tiltFine = buffer.getChannel(universe, start + tiltFineOff);
 
-                r = (rOff >= 0) ? buffer.getChannel(universe, start + rOff) : 255;
-                g = (gOff >= 0) ? buffer.getChannel(universe, start + gOff) : 255;
-                b = (bOff >= 0) ? buffer.getChannel(universe, start + bOff) : 255;
+                boolean warmWhite = isWarmWhiteFixture(fixture);
+                int defaultR = 255;
+                int defaultG = warmWhite ? 199 : 255;
+                int defaultB = warmWhite ? 122 : 255;
+
+                r = (rOff >= 0) ? buffer.getChannel(universe, start + rOff) : defaultR;
+                g = (gOff >= 0) ? buffer.getChannel(universe, start + gOff) : defaultG;
+                b = (bOff >= 0) ? buffer.getChannel(universe, start + bOff) : defaultB;
                 w = (wOff >= 0) ? buffer.getChannel(universe, start + wOff) : 0;
                 amber = (amberOff >= 0) ? buffer.getChannel(universe, start + amberOff) : 0;
 

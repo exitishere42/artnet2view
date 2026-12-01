@@ -97,4 +97,43 @@ class FixtureDmxEvaluatorTest {
         assertThat(state.floorHitPos().x).isGreaterThan(-6.50f);
         assertThat(state.floorHitPos().y).isEqualTo(0.005f);
     }
+
+    @Test
+    @DisplayName("Warm white dimmer fixtures (COBPAR70WH, COBPAR100W, DuoBlind WW) emit 3200K warm white instead of cold white")
+    void warmWhiteFixturesEmitWarmWhite() {
+        DmxMode dimmerMode = new DmxMode("2 Channel", List.of(
+                new ChannelDefinition(1, "Dimmer", ChannelType.DIMMER, 0, false),
+                new ChannelDefinition(2, "Strobe", ChannelType.SHUTTER, 0, false)
+        ));
+
+        Fixture cob70 = new Fixture(1L, "INVOLIGHT - COBPAR70WH (1)", FixtureType.LED_PAR, 0, 1, 2,
+                new Transform3D(0, -4.25, 0, 45, 0, 0), false, false, 60.0, dimmerMode);
+        Fixture cob100 = new Fixture(2L, "INVOLIGHT - COBPAR100W (1)", FixtureType.LED_PAR, 0, 3, 2,
+                new Transform3D(0, -4.25, 0, 45, 0, 0), false, false, 60.0, dimmerMode);
+        Fixture gigastrobe = new Fixture(3L, "EUROLIGHT - DMX-Gigastrobe", FixtureType.LED_BAR, 0, 5, 2,
+                new Transform3D(0, -4.72, 0, 75, 0, 0), false, false, 90.0, dimmerMode);
+
+        DmxUniverseBuffer buffer = new DmxUniverseBuffer();
+        buffer.setChannel(0, 1, 255);
+        buffer.setChannel(0, 3, 255);
+        buffer.setChannel(0, 5, 255);
+
+        FixtureDmxEvaluator.LightState state70 = FixtureDmxEvaluator.evaluate(cob70, buffer);
+        FixtureDmxEvaluator.LightState state100 = FixtureDmxEvaluator.evaluate(cob100, buffer);
+        FixtureDmxEvaluator.LightState stateStrobe = FixtureDmxEvaluator.evaluate(gigastrobe, buffer);
+
+        // Warm white: R > G > B (e.g. ~1.0, ~0.78, ~0.48)
+        assertThat(state70.color().x).isGreaterThan(0.95f);
+        assertThat(state70.color().y).isBetween(0.70f, 0.85f);
+        assertThat(state70.color().z).isBetween(0.40f, 0.58f);
+
+        assertThat(state100.color().x).isGreaterThan(0.95f);
+        assertThat(state100.color().y).isBetween(0.70f, 0.85f);
+        assertThat(state100.color().z).isBetween(0.40f, 0.58f);
+
+        // Gigastrobe stays cool/neutral xenon white
+        assertThat(stateStrobe.color().x).isGreaterThan(0.95f);
+        assertThat(stateStrobe.color().y).isGreaterThan(0.95f);
+        assertThat(stateStrobe.color().z).isGreaterThan(0.95f);
+    }
 }
