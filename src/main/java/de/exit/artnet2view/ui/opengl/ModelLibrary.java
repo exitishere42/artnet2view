@@ -21,6 +21,9 @@ public final class ModelLibrary {
 
     private final Map<TrussType, Mesh> trussMeshes = new EnumMap<>(TrussType.class);
     private final Map<FixtureType, Mesh> fixtureMeshes = new EnumMap<>(FixtureType.class);
+    private Mesh movingHeadBaseMesh;
+    private Mesh movingHeadYokeMesh;
+    private Mesh movingHeadHeadMesh;
 
     /**
      * Returns the cached OpenGL mesh for the given truss type.
@@ -45,6 +48,45 @@ public final class ModelLibrary {
     }
 
     /**
+     * Returns the cached OpenGL mesh for the static U'King ZQ02040 moving head base.
+     * Must be called on the active OpenGL context thread.
+     *
+     * @return GPU mesh for moving head base
+     */
+    public Mesh getMovingHeadBaseMesh() {
+        if (movingHeadBaseMesh == null) {
+            movingHeadBaseMesh = loadMovingHeadBaseData().createMesh();
+        }
+        return movingHeadBaseMesh;
+    }
+
+    /**
+     * Returns the cached OpenGL mesh for the Pan-rotating U'King ZQ02040 moving head yoke.
+     * Must be called on the active OpenGL context thread.
+     *
+     * @return GPU mesh for moving head yoke
+     */
+    public Mesh getMovingHeadYokeMesh() {
+        if (movingHeadYokeMesh == null) {
+            movingHeadYokeMesh = loadMovingHeadYokeData().createMesh();
+        }
+        return movingHeadYokeMesh;
+    }
+
+    /**
+     * Returns the cached OpenGL mesh for the Tilt-rotating U'King ZQ02040 moving head head.
+     * Must be called on the active OpenGL context thread.
+     *
+     * @return GPU mesh for moving head head
+     */
+    public Mesh getMovingHeadHeadMesh() {
+        if (movingHeadHeadMesh == null) {
+            movingHeadHeadMesh = loadMovingHeadHeadData().createMesh();
+        }
+        return movingHeadHeadMesh;
+    }
+
+    /**
      * Releases all cached GPU meshes. Must be called on the active OpenGL context thread.
      */
     public void cleanup() {
@@ -57,6 +99,19 @@ public final class ModelLibrary {
             mesh.cleanup();
         }
         fixtureMeshes.clear();
+
+        if (movingHeadBaseMesh != null) {
+            movingHeadBaseMesh.cleanup();
+            movingHeadBaseMesh = null;
+        }
+        if (movingHeadYokeMesh != null) {
+            movingHeadYokeMesh.cleanup();
+            movingHeadYokeMesh = null;
+        }
+        if (movingHeadHeadMesh != null) {
+            movingHeadHeadMesh.cleanup();
+            movingHeadHeadMesh = null;
+        }
     }
 
     /**
@@ -105,6 +160,36 @@ public final class ModelLibrary {
     }
 
     /**
+     * Loads CPU-side mesh data for the U'King ZQ02040 moving head base.
+     *
+     * @return mesh data
+     */
+    public static ObjLoader.MeshData loadMovingHeadBaseData() {
+        ObjLoader.MeshData loaded = tryLoadObjResource("uking_zq02040_base.obj");
+        return loaded != null ? loaded : createFallbackCubeData();
+    }
+
+    /**
+     * Loads CPU-side mesh data for the U'King ZQ02040 moving head yoke.
+     *
+     * @return mesh data
+     */
+    public static ObjLoader.MeshData loadMovingHeadYokeData() {
+        ObjLoader.MeshData loaded = tryLoadObjResource("uking_zq02040_yoke.obj");
+        return loaded != null ? loaded : createFallbackCubeData();
+    }
+
+    /**
+     * Loads CPU-side mesh data for the U'King ZQ02040 moving head head.
+     *
+     * @return mesh data
+     */
+    public static ObjLoader.MeshData loadMovingHeadHeadData() {
+        ObjLoader.MeshData loaded = tryLoadObjResource("uking_zq02040_head.obj");
+        return loaded != null ? loaded : createFallbackCubeData();
+    }
+
+    /**
      * Returns the uniform scale factor to apply to the model matrix for a given fixture type.
      * Dedicated 1:1 meter OBJ models return {@code 1.0f}; placeholder cubes return {@code 0.32f}.
      *
@@ -112,7 +197,10 @@ public final class ModelLibrary {
      * @return model scale factor
      */
     public static float getFixtureModelScale(FixtureType type) {
-        return type == FixtureType.LED_PAR ? 1.0f : 0.32f;
+        if (type == FixtureType.LED_PAR || (type != null && type.isMovingHead())) {
+            return 1.0f;
+        }
+        return 0.32f;
     }
 
     private static ObjLoader.MeshData tryLoadObjResource(String filename) {

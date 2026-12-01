@@ -229,15 +229,39 @@ public class LwjglStageWindow {
             solidShader.setUniform("uColor", 0.18f, 0.18f, 0.20f);
             for (Fixture f : fixtures) {
                 FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
-                Mesh fMesh = modelLibrary.getFixtureMesh(f.type());
-                float modelScale = ModelLibrary.getFixtureModelScale(f.type());
-                modelMatrix.identity()
-                        .translate(state.worldPos())
-                        .rotateY((float) Math.toRadians(state.yaw()))
-                        .rotateX((float) Math.toRadians(-state.pitch()))
-                        .scale(modelScale, modelScale, modelScale);
-                solidShader.setUniform("uModel", modelMatrix);
-                fMesh.render();
+                if (f.type().isMovingHead()) {
+                    // 1. Static Base
+                    modelMatrix.identity()
+                            .translate(state.worldPos())
+                            .rotateY((float) Math.toRadians(f.transform().yaw()));
+                    solidShader.setUniform("uModel", modelMatrix);
+                    modelLibrary.getMovingHeadBaseMesh().render();
+
+                    // 2. Yoke (rotates with Pan / Yaw)
+                    modelMatrix.identity()
+                            .translate(state.worldPos())
+                            .rotateY((float) Math.toRadians(state.yaw()));
+                    solidShader.setUniform("uModel", modelMatrix);
+                    modelLibrary.getMovingHeadYokeMesh().render();
+
+                    // 3. Head (rotates with Pan / Yaw and tilts with Pitch)
+                    modelMatrix.identity()
+                            .translate(state.worldPos())
+                            .rotateY((float) Math.toRadians(state.yaw()))
+                            .rotateX((float) Math.toRadians(-state.pitch()));
+                    solidShader.setUniform("uModel", modelMatrix);
+                    modelLibrary.getMovingHeadHeadMesh().render();
+                } else {
+                    Mesh fMesh = modelLibrary.getFixtureMesh(f.type());
+                    float modelScale = ModelLibrary.getFixtureModelScale(f.type());
+                    modelMatrix.identity()
+                            .translate(state.worldPos())
+                            .rotateY((float) Math.toRadians(state.yaw()))
+                            .rotateX((float) Math.toRadians(-state.pitch()))
+                            .scale(modelScale, modelScale, modelScale);
+                    solidShader.setUniform("uModel", modelMatrix);
+                    fMesh.render();
+                }
             }
 
             // 3. Render Volumetric Beams & Floor Spots (Additive Blending)

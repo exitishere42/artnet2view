@@ -55,12 +55,36 @@ class ModelLibraryTest {
     }
 
     @Test
+    @DisplayName("Moving heads load 3-part U'King ZQ02040 OBJ meshes (base, yoke, head) at 1:1 meter scale")
+    void movingHeadsLoadUKingZq02040ThreePartObj() {
+        ObjLoader.MeshData base = ModelLibrary.loadMovingHeadBaseData();
+        ObjLoader.MeshData yoke = ModelLibrary.loadMovingHeadYokeData();
+        ObjLoader.MeshData head = ModelLibrary.loadMovingHeadHeadData();
+
+        assertThat(base).isNotNull();
+        assertThat(base.vertices().length).isGreaterThan(100);
+        assertThat(base.indices().length).isGreaterThan(50);
+
+        assertThat(yoke).isNotNull();
+        assertThat(yoke.vertices().length).isGreaterThan(100);
+        assertThat(yoke.indices().length).isGreaterThan(50);
+
+        assertThat(head).isNotNull();
+        assertThat(head.vertices().length).isGreaterThan(100);
+        assertThat(head.indices().length).isGreaterThan(50);
+
+        assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_SPOT)).isEqualTo(1.0f);
+        assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_ZQ02040)).isEqualTo(1.0f);
+        assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_ZQ02040_13CH)).isEqualTo(1.0f);
+    }
+
+    @Test
     @DisplayName("Unmodeled fixture types fall back to unit cube with 0.32m scale")
     void unmodeledFixturesFallbackToScaledCube() {
-        ObjLoader.MeshData data = ModelLibrary.loadFixtureMeshData(FixtureType.MOVING_HEAD_SPOT);
+        ObjLoader.MeshData data = ModelLibrary.loadFixtureMeshData(FixtureType.LED_BAR);
 
         assertThat(data).isNotNull();
         assertThat(data.vertices().length).isGreaterThan(0);
-        assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_SPOT)).isEqualTo(0.32f);
+        assertThat(ModelLibrary.getFixtureModelScale(FixtureType.LED_BAR)).isEqualTo(0.32f);
     }
 }
