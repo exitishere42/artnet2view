@@ -147,12 +147,11 @@ public class LwjglStageWindow {
 
     private void renderLoop() {
         Mesh floorMesh = PrimitiveMeshFactory.createStageFloor(28.0f, 18.0f);
-        Mesh cubeMesh = PrimitiveMeshFactory.createCube();
         Mesh beamMesh = PrimitiveMeshFactory.createLightCone(36, 1.0f, 1.0f);
         Mesh discMesh = PrimitiveMeshFactory.createCircleDisc(36, 1.0f);
 
-        // Cached F34 4-Point Aluminum Truss 3D Meshes
-        Map<TrussType, Mesh> trussMeshes = new EnumMap<>(TrussType.class);
+        // Cached Wavefront OBJ and procedural 3D meshes for trusses and fixtures
+        ModelLibrary modelLibrary = new ModelLibrary();
 
         Shader floorShader = new Shader(StageShaders.FLOOR_VERTEX_SHADER, StageShaders.FLOOR_FRAGMENT_SHADER);
         Shader solidShader = new Shader(StageShaders.SOLID_VERTEX_SHADER, StageShaders.SOLID_FRAGMENT_SHADER);
@@ -210,10 +209,10 @@ public class LwjglStageWindow {
             solidShader.setUniform("uView", view);
             solidShader.setUniform("uProjection", proj);
 
-            // Render F34 Aluminum Trusses (Silver Metallic)
+            // Render Aluminum Trusses (Silver Metallic)
             solidShader.setUniform("uColor", 0.70f, 0.74f, 0.78f);
             for (TrussElement t : trusses) {
-                Mesh tMesh = trussMeshes.computeIfAbsent(t.type(), type -> TrussMeshFactory.buildTrussMeshData(type).createMesh());
+                Mesh tMesh = modelLibrary.getTrussMesh(t.type());
                 float tx = (float) t.transform().x();
                 float ty = (float) -t.transform().y(); // Invert Y: negative Y in model is positive height in world!
                 float tz = (float) t.transform().z();
@@ -230,13 +229,15 @@ public class LwjglStageWindow {
             solidShader.setUniform("uColor", 0.18f, 0.18f, 0.20f);
             for (Fixture f : fixtures) {
                 FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
+                Mesh fMesh = modelLibrary.getFixtureMesh(f.type());
+                float modelScale = ModelLibrary.getFixtureModelScale(f.type());
                 modelMatrix.identity()
                         .translate(state.worldPos())
                         .rotateY((float) Math.toRadians(state.yaw()))
                         .rotateX((float) Math.toRadians(-state.pitch()))
-                        .scale(0.32f, 0.32f, 0.32f);
+                        .scale(modelScale, modelScale, modelScale);
                 solidShader.setUniform("uModel", modelMatrix);
-                cubeMesh.render();
+                fMesh.render();
             }
 
             // 3. Render Volumetric Beams & Floor Spots (Additive Blending)
@@ -291,12 +292,9 @@ public class LwjglStageWindow {
 
         // Cleanup GL Resources
         floorMesh.cleanup();
-        cubeMesh.cleanup();
         beamMesh.cleanup();
         discMesh.cleanup();
-        for (Mesh tm : trussMeshes.values()) {
-            tm.cleanup();
-        }
+        modelLibrary.cleanup();
 
         floorShader.cleanup();
         solidShader.cleanup();

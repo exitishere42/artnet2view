@@ -1,0 +1,169 @@
+package de.exit.artnet2view.ui.opengl;
+
+import de.exit.artnet2view.core.model.FixtureType;
+import de.exit.artnet2view.core.model.TrussType;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * Central library and GPU mesh cache for 3D Wavefront OBJ models of trusses and fixtures.
+ * Falls back cleanly to procedural meshes when a fixture or truss type has no dedicated OBJ asset yet.
+ */
+public final class ModelLibrary {
+
+    private static final Logger log = LoggerFactory.getLogger(ModelLibrary.class);
+    private static final String MODELS_BASE_PATH = "/de/exit/artnet2view/models/";
+
+    private final Map<TrussType, Mesh> trussMeshes = new EnumMap<>(TrussType.class);
+    private final Map<FixtureType, Mesh> fixtureMeshes = new EnumMap<>(FixtureType.class);
+
+    /**
+     * Returns the cached OpenGL mesh for the given truss type.
+     * Must be called on the active OpenGL context thread.
+     *
+     * @param type truss element type
+     * @return GPU mesh
+     */
+    public Mesh getTrussMesh(TrussType type) {
+        return trussMeshes.computeIfAbsent(type, t -> loadTrussMeshData(t).createMesh());
+    }
+
+    /**
+     * Returns the cached OpenGL mesh for the given fixture type.
+     * Must be called on the active OpenGL context thread.
+     *
+     * @param type fixture type
+     * @return GPU mesh
+     */
+    public Mesh getFixtureMesh(FixtureType type) {
+        return fixtureMeshes.computeIfAbsent(type, t -> loadFixtureMeshData(t).createMesh());
+    }
+
+    /**
+     * Releases all cached GPU meshes. Must be called on the active OpenGL context thread.
+     */
+    public void cleanup() {
+        for (Mesh mesh : trussMeshes.values()) {
+            mesh.cleanup();
+        }
+        trussMeshes.clear();
+
+        for (Mesh mesh : fixtureMeshes.values()) {
+            mesh.cleanup();
+        }
+        fixtureMeshes.clear();
+    }
+
+    /**
+     * Loads CPU-side mesh data for a truss type (from OBJ resource if available, otherwise procedural fallback).
+     *
+     * @param type truss element type
+     * @return mesh data
+     */
+    public static ObjLoader.MeshData loadTrussMeshData(TrussType type) {
+        String resourceName = switch (type) {
+            case TRI_STRAIGHT_1M -> "truss_3pt_1m.obj";
+            case TRI_STRAIGHT_2M -> "truss_3pt_2m.obj";
+            case TRI_STRAIGHT_3M -> "truss_3pt_3m.obj";
+            case TRI_CORNER_90 -> "truss_3pt_corner90.obj";
+            default -> null;
+        };
+
+        if (resourceName != null) {
+            ObjLoader.MeshData loaded = tryLoadObjResource(resourceName);
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+        return TrussMeshFactory.buildTrussMeshData(type);
+    }
+
+    /**
+     * Loads CPU-side mesh data for a fixture type (from OBJ resource if available, otherwise unit cube fallback).
+     *
+     * @param type fixture type
+     * @return mesh data
+     */
+    public static ObjLoader.MeshData loadFixtureMeshData(FixtureType type) {
+        String resourceName = switch (type) {
+            case LED_PAR -> "cameo_flat_pro_7.obj";
+            default -> null;
+        };
+
+        if (resourceName != null) {
+            ObjLoader.MeshData loaded = tryLoadObjResource(resourceName);
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+        return createFallbackCubeData();
+    }
+
+    /**
+     * Returns the uniform scale factor to apply to the model matrix for a given fixture type.
+     * Dedicated 1:1 meter OBJ models return {@code 1.0f}; placeholder cubes return {@code 0.32f}.
+     *
+     * @param type fixture type
+     * @return model scale factor
+     */
+    public static float getFixtureModelScale(FixtureType type) {
+        return type == FixtureType.LED_PAR ? 1.0f : 0.32f;
+    }
+
+    private static ObjLoader.MeshData tryLoadObjResource(String filename) {
+        String fullPath = MODELS_BASE_PATH + filename;
+        try (InputStream in = ModelLibrary.class.getResourceAsStream(fullPath)) {
+            if (in == null) {
+                log.warn("OBJ resource not found on classpath: {}", fullPath);
+                return null;
+            }
+            return ObjLoader.loadFromStream(in);
+        } catch (IOException e) {
+            log.warn("Failed to load OBJ resource {}: {}", fullPath, e.getMessage());
+            return null;
+        }
+    }
+
+    private static ObjLoader.MeshData createFallbackCubeData() {
+        float[] vertices = {
+                -0.5f, -0.5f,  0.5f,  0f,  0f,  1f,
+                 0.5f, -0.5f,  0.5f,  0f,  0f,  1f,
+                 0.5f,  0.5f,  0.5f,  0f,  0f,  1f,
+                -0.5f,  0.5f,  0.5f,  0f,  0f,  1f,
+                 0.5f, -0.5f, -0.5f,  0f,  0f, -1f,
+                -0.5f, -0.5f, -0.5f,  0f,  0f, -1f,
+                -0.5f,  0.5f, -0.5f,  0f,  0f, -1f,
+                 0.5f,  0.5f, -0.5f,  0f,  0f, -1f,
+                -0.5f,  0.5f,  0.5f,  0f,  1f,  0f,
+                 0.5f,  0.5f,  0.5f,  0f,  1f,  0f,
+                 0.5f,  0.5f, -0.5f,  0f,  1f,  0f,
+                -0.5f,  0.5f, -0.5f,  0f,  1f,  0f,
+                -0.5f, -0.5f, -0.5f,  0f, -1f,  0f,
+                 0.5f, -0.5f, -0.5f,  0f, -1f,  0f,
+                 0.5f, -0.5f,  0.5f,  0f, -1f,  0f,
+                -0.5f, -0.5f,  0.5f,  0f, -1f,  0f,
+                 0.5f, -0.5f,  0.5f,  1f,  0f,  0f,
+                 0.5f, -0.5f, -0.5f,  1f,  0f,  0f,
+                 0.5f,  0.5f, -0.5f,  1f,  0f,  0f,
+                 0.5f,  0.5f,  0.5f,  1f,  0f,  0f,
+                -0.5f, -0.5f, -0.5f, -1f,  0f,  0f,
+                -0.5f, -0.5f,  0.5f, -1f,  0f,  0f,
+                -0.5f,  0.5f,  0.5f, -1f,  0f,  0f,
+                -0.5f,  0.5f, -0.5f, -1f,  0f,  0f
+        };
+        int[] indices = {
+                0, 1, 2, 0, 2, 3,
+                4, 5, 6, 4, 6, 7,
+                8, 9, 10, 8, 10, 11,
+                12, 13, 14, 12, 14, 15,
+                16, 17, 18, 16, 18, 19,
+                20, 21, 22, 20, 22, 23
+        };
+        return new ObjLoader.MeshData(vertices, indices);
+    }
+}
