@@ -3,6 +3,7 @@ package de.exit.artnet2view.ui.opengl;
 import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.TrussType;
+import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -248,6 +249,23 @@ public final class ModelLibrary {
     public static ObjLoader.MeshData loadMovingHeadHeadData() {
         ObjLoader.MeshData loaded = tryLoadObjResource("uking_zq02040_head.obj");
         return loaded != null ? loaded : createFallbackCubeData();
+    }
+
+    /**
+     * Returns the housing body color (RGB) for a fixture.
+     * White-housing fixtures such as INVOLIGHT COBPAR70WH return off-white; standard fixtures return matte black.
+     *
+     * @param fixture fixture instance
+     * @return RGB color vector (0.0 - 1.0)
+     */
+    public static Vector3f getFixtureBodyColor(Fixture fixture) {
+        if (fixture != null && fixture.name() != null) {
+            String key = fixture.name().toLowerCase(Locale.ROOT).replaceAll("[\\s\\-_/]", "");
+            if (key.contains("cobpar70") || key.endsWith("70wh")) {
+                return new Vector3f(0.88f, 0.88f, 0.90f);
+            }
+        }
+        return new Vector3f(0.16f, 0.16f, 0.18f);
     }
 
     /**

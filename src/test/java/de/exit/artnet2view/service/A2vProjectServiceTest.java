@@ -164,14 +164,15 @@ class A2vProjectServiceTest {
     }
 
     @Test
-    @DisplayName("Should create and serialize Sporthalle U-Truss project with 10 trusses and 8 Cameo Flat Pro 7 fixtures")
+    @DisplayName("Should create and serialize Sporthalle U-Truss project with 10 3-point trusses, 8 side PARs, 1 Gigastrobe and 10 front COBPARs")
     void testCreateSporthalleUTrussProject() throws IOException {
         A2vProjectService service = new A2vProjectService();
         RigProject project = A2vProjectService.createSporthalleUTrussProject();
 
         assertThat(project.getName()).isEqualTo("Sporthalle U-Traverse");
         assertThat(project.getTrusses()).hasSize(10);
-        assertThat(project.getFixtures()).hasSize(8);
+        assertThat(project.getTrusses()).allMatch(t -> t.type().isThreePoint());
+        assertThat(project.getFixtures()).hasSize(19);
 
         // Speichern in das Projektverzeichnis
         File outputFile = new File("sporthalle_u_traverse.a2v");
@@ -183,12 +184,14 @@ class A2vProjectServiceTest {
         // Wieder laden und verifizieren
         RigProject reloaded = service.loadFromFile(outputFile);
         assertThat(reloaded.getTrusses()).hasSize(10);
-        assertThat(reloaded.getFixtures()).hasSize(8);
+        assertThat(reloaded.getFixtures()).hasSize(19);
         assertThat(reloaded.getFixtures().get(0).name()).isEqualTo("Cameo Flat Pro 7 (L1)");
         assertThat(reloaded.getFixtures().get(0).channelCount()).isEqualTo(5);
         assertThat(reloaded.getFixtures().get(0).startChannel()).isEqualTo(1);
         assertThat(reloaded.getFixtures().get(7).name()).isEqualTo("Cameo Flat Pro 7 (R4)");
         assertThat(reloaded.getFixtures().get(7).startChannel()).isEqualTo(36);
+        assertThat(reloaded.getFixtures().get(8).name()).isEqualTo("EUROLIGHT - DMX-Gigastrobe");
+        assertThat(reloaded.getFixtures().get(8).startChannel()).isEqualTo(41);
 
         // Auch Desktop und Template-Kopien aktualisieren
         File desktopFile = new File(System.getProperty("user.home"), "Desktop/sporthalle_u_traverse.a2v");

@@ -4,6 +4,7 @@ import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.Transform3D;
 import de.exit.artnet2view.core.model.TrussType;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -103,6 +104,26 @@ class ModelLibraryTest {
         assertThat(data).isNotNull();
         assertThat(data.vertices().length).isGreaterThan(100);
         assertThat(data.indices().length).isGreaterThan(50);
+    }
+
+    @Test
+    @DisplayName("COBPAR70WH renders with white body color while other fixtures stay matte black")
+    void bodyColorDistinguishesWhiteAndBlackFixtures() {
+        Fixture whitePar = new Fixture(1L, "INVOLIGHT - COBPAR70WH", FixtureType.LED_PAR, 0, 1, 2,
+                new Transform3D(0, 0, 0, 0, 0, 0), false, false, 60.0, null);
+        Fixture blackPar = new Fixture(2L, "INVOLIGHT - COBPAR90T/BK", FixtureType.LED_PAR, 0, 3, 6,
+                new Transform3D(0, 0, 0, 0, 0, 0), false, false, 60.0, null);
+
+        Vector3f whiteColor = ModelLibrary.getFixtureBodyColor(whitePar);
+        Vector3f blackColor = ModelLibrary.getFixtureBodyColor(blackPar);
+
+        assertThat(whiteColor.x).isGreaterThan(0.8f);
+        assertThat(whiteColor.y).isGreaterThan(0.8f);
+        assertThat(whiteColor.z).isGreaterThan(0.8f);
+
+        assertThat(blackColor.x).isLessThan(0.25f);
+        assertThat(blackColor.y).isLessThan(0.25f);
+        assertThat(blackColor.z).isLessThan(0.25f);
     }
 
     @Test

@@ -225,10 +225,10 @@ public class LwjglStageWindow {
                 tMesh.render();
             }
 
-            // Render Fixture Bodies (Matte Dark Gray)
-            solidShader.setUniform("uColor", 0.18f, 0.18f, 0.20f);
+            // Render Fixture Bodies (White for COBPAR70WH, Matte Dark Gray for standard fixtures)
             for (Fixture f : fixtures) {
                 FixtureDmxEvaluator.LightState state = FixtureDmxEvaluator.evaluate(f, dmxBuffer);
+                solidShader.setUniform("uColor", ModelLibrary.getFixtureBodyColor(f));
                 if (f.type().isMovingHead()) {
                     // 1. Static Base
                     modelMatrix.identity()

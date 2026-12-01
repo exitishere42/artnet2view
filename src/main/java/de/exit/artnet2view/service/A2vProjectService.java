@@ -196,6 +196,69 @@ public class A2vProjectService {
             project.addFixture(fixR);
         }
 
+        // 6. Fronttraverse Mitte oben: EUROLIGHT DMX-Gigastrobe (2CH: Flash Rate, Dimmer)
+        de.exit.artnet2view.core.fixture.DmxMode gigastrobeMode = new de.exit.artnet2view.core.fixture.DmxMode("2 Channel", java.util.List.of(
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Flash rate", de.exit.artnet2view.core.fixture.ChannelType.SHUTTER, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(2, "Dimmer", de.exit.artnet2view.core.fixture.ChannelType.DIMMER, 0, false)
+        ));
+        project.addFixture(new Fixture(
+                301L,
+                "EUROLIGHT - DMX-Gigastrobe",
+                de.exit.artnet2view.core.model.FixtureType.LED_BAR,
+                0,
+                41,
+                2,
+                new de.exit.artnet2view.core.model.Transform3D(0.0, hangHeight - 0.22, 0.0, 75.0, 0.0, 0.0),
+                false,
+                false,
+                90.0,
+                gigastrobeMode
+        ));
+
+        // 7. Fronttraverse unten: 4x weiß (COBPAR70WH) & 6x schwarz (COBPAR90T/BK & COBPAR65T)
+        de.exit.artnet2view.core.fixture.DmxMode cobWhite2Ch = new de.exit.artnet2view.core.fixture.DmxMode("2 Channel", java.util.List.of(
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Dimmer", de.exit.artnet2view.core.fixture.ChannelType.DIMMER, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(2, "Strobe", de.exit.artnet2view.core.fixture.ChannelType.SHUTTER, 0, false)
+        ));
+        de.exit.artnet2view.core.fixture.DmxMode cobRgb6Ch = new de.exit.artnet2view.core.fixture.DmxMode("6 Channel", java.util.List.of(
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(1, "Master Dimmer", de.exit.artnet2view.core.fixture.ChannelType.DIMMER, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(2, "Red", de.exit.artnet2view.core.fixture.ChannelType.RED, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(3, "Green", de.exit.artnet2view.core.fixture.ChannelType.GREEN, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(4, "Blue", de.exit.artnet2view.core.fixture.ChannelType.BLUE, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(5, "Strobe", de.exit.artnet2view.core.fixture.ChannelType.SHUTTER, 0, false),
+                new de.exit.artnet2view.core.fixture.ChannelDefinition(6, "Internal Programs", de.exit.artnet2view.core.fixture.ChannelType.EFFECT, 0, false)
+        ));
+
+        record FrontSpotSpec(double x, String name, de.exit.artnet2view.core.fixture.DmxMode mode, int startCh, double pitch) {}
+        java.util.List<FrontSpotSpec> frontSpots = java.util.List.of(
+                new FrontSpotSpec(-5.00, "INVOLIGHT - COBPAR70WH (1)", cobWhite2Ch, 43, 45.0),
+                new FrontSpotSpec(-4.20, "INVOLIGHT - COBPAR90T/BK (1)", cobRgb6Ch, 45, 45.0),
+                new FrontSpotSpec(-3.10, "INVOLIGHT - COBPAR65T (1)", cobRgb6Ch, 51, 45.0),
+                new FrontSpotSpec(-2.00, "INVOLIGHT - COBPAR90T/BK (2)", cobRgb6Ch, 57, 45.0),
+                new FrontSpotSpec(-0.80, "INVOLIGHT - COBPAR70WH (2)", cobWhite2Ch, 63, 40.0),
+                new FrontSpotSpec(0.10, "INVOLIGHT - COBPAR70WH (3)", cobWhite2Ch, 65, 40.0),
+                new FrontSpotSpec(1.30, "INVOLIGHT - COBPAR90T/BK (3)", cobRgb6Ch, 67, 45.0),
+                new FrontSpotSpec(2.50, "INVOLIGHT - COBPAR65T (2)", cobRgb6Ch, 73, 45.0),
+                new FrontSpotSpec(3.60, "INVOLIGHT - COBPAR90T/BK (4)", cobRgb6Ch, 79, 45.0),
+                new FrontSpotSpec(4.70, "INVOLIGHT - COBPAR70WH (4)", cobWhite2Ch, 85, 45.0)
+        );
+        for (int i = 0; i < frontSpots.size(); i++) {
+            FrontSpotSpec spec = frontSpots.get(i);
+            project.addFixture(new Fixture(
+                    302L + i,
+                    spec.name(),
+                    de.exit.artnet2view.core.model.FixtureType.LED_PAR,
+                    0,
+                    spec.startCh(),
+                    spec.mode().getChannelCount(),
+                    new de.exit.artnet2view.core.model.Transform3D(spec.x(), hangHeight + 0.25, 0.0, spec.pitch(), 0.0, 0.0),
+                    false,
+                    false,
+                    60.0,
+                    spec.mode()
+            ));
+        }
+
         return project;
     }
 }
