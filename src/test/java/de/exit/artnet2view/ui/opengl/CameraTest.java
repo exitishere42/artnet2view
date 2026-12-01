@@ -131,19 +131,56 @@ class CameraTest {
     }
 
     @Test
-    @DisplayName("Zooming clamps distance between 2.0 and 60.0")
-    void scrollRespectsMinAndMaxDistanceBounds() {
+    @DisplayName("Scrolling out allows zooming far beyond old 60m limit")
+    void scrollOutBeyondOldLimitWorks() {
         Camera camera = new Camera();
         camera.updateMatrices(1280.0f / 720.0f);
 
         for (int i = 0; i < 40; i++) {
-            camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
-        }
-        assertThat(camera.getDistance()).isEqualTo(2.0f);
-
-        for (int i = 0; i < 60; i++) {
             camera.onScroll(-1.0f, 640.0f, 360.0f, 1280, 720);
         }
-        assertThat(camera.getDistance()).isEqualTo(60.0f);
+
+        assertThat(camera.getDistance()).isGreaterThan(500.0f);
+        camera.updateMatrices(1280.0f / 720.0f);
+        assertThat(Float.isFinite(camera.getProjectionMatrix().m00())).isTrue();
+    }
+
+    @Test
+    @DisplayName("Scrolling in past minimum orbit distance moves target forward (dolly-through)")
+    void scrollInPastMinDistanceMovesTargetForward() {
+        Camera camera = new Camera();
+        camera.updateMatrices(1280.0f / 720.0f);
+
+        for (int i = 0; i < 60; i++) {
+            camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
+            camera.updateMatrices(1280.0f / 720.0f);
+        }
+
+        assertThat(camera.getDistance()).isCloseTo(0.05f, within(0.001f));
+        float targetZBefore = camera.getTarget().z;
+
+        // Scrolling further in should push target forward along look direction (-Z at yaw=0)
+        camera.onScroll(3.0f, 640.0f, 360.0f, 1280, 720);
+        camera.updateMatrices(1280.0f / 720.0f);
+
+        assertThat(camera.getDistance()).isCloseTo(0.05f, within(0.001f));
+        assertThat(camera.getTarget().z).isLessThan(targetZBefore);
+        assertThat(Float.isFinite(camera.getTarget().x)).isTrue();
+        assertThat(Float.isFinite(camera.getTarget().y)).isTrue();
+        assertThat(Float.isFinite(camera.getTarget().z)).isTrue();
+    }
+
+    @Test
+    @DisplayName("Panning still moves target smoothly at minimum orbit distance")
+    void panWorksAtMinimalDistance() {
+        Camera camera = new Camera();
+        for (int i = 0; i < 60; i++) {
+            camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
+        }
+        float initialX = camera.getTarget().x;
+
+        camera.onPan(50.0f, 0.0f);
+
+        assertThat(camera.getTarget().x).isNotEqualTo(initialX);
     }
 }

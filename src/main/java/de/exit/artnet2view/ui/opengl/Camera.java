@@ -9,8 +9,8 @@ import org.joml.Vector3f;
  */
 public class Camera {
 
-    private static final float MIN_DISTANCE = 2.0f;
-    private static final float MAX_DISTANCE = 60.0f;
+    private static final float MIN_DISTANCE = 0.05f;
+    private static final float MAX_DISTANCE = 100_000.0f;
 
     private final Vector3f target = new Vector3f(0.0f, 1.8f, 2.0f);
     private float distance = 16.0f;
@@ -50,7 +50,9 @@ public class Camera {
         position.z = target.z + distance * cosPitch * cosYaw;
 
         viewMatrix.identity().lookAt(position, target, up);
-        projectionMatrix.identity().perspective((float) Math.toRadians(fov), aspectRatio, 0.1f, 300.0f);
+        float near = Math.max(0.01f, Math.min(0.5f, distance * 0.005f));
+        float far = Math.max(500.0f, distance * 15.0f);
+        projectionMatrix.identity().perspective((float) Math.toRadians(fov), aspectRatio, near, far);
     }
 
     /**
@@ -94,7 +96,7 @@ public class Camera {
         float upY = cosPitch;
         float upZ = -sinPitch * cosYaw;
 
-        float panSpeed = distance * 0.0015f;
+        float panSpeed = Math.max(distance, 0.25f) * 0.0015f;
         target.x -= rightX * deltaX * panSpeed;
         target.z -= rightZ * deltaX * panSpeed;
 
@@ -114,6 +116,8 @@ public class Camera {
 
     /**
      * Zooms camera towards or away from the 3D point under the mouse cursor.
+     * Supports infinite zoom: zooming out has no practical stage limit, and zooming in
+     * past {@link #MIN_DISTANCE} smoothly dollies the target forward into the scene.
      *
      * @param scrollDelta    mouse wheel delta (positive = zoom in)
      * @param mouseX         cursor X in window pixels
@@ -128,7 +132,19 @@ public class Camera {
 
         float oldDistance = this.distance;
         float zoomFactor = (float) Math.pow(0.88, scrollDelta);
-        float newDistance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, oldDistance * zoomFactor));
+        float rawNewDistance = oldDistance * zoomFactor;
+
+        if (scrollDelta > 0.0f && rawNewDistance <= MIN_DISTANCE) {
+            this.distance = MIN_DISTANCE;
+            Vector3f dollyDir = computeDollyDirection(mouseX, mouseY, viewportWidth, viewportHeight);
+            if (dollyDir != null) {
+                float step = Math.max(0.15f, Math.abs(scrollDelta) * 0.35f);
+                target.fma(step, dollyDir);
+            }
+            return;
+        }
+
+        float newDistance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, rawNewDistance));
 
         if (viewportWidth > 0 && viewportHeight > 0 && oldDistance > 0.0001f && newDistance != oldDistance) {
             Vector3f anchor = computeCursorAnchor(mouseX, mouseY, viewportWidth, viewportHeight);
@@ -145,12 +161,18 @@ public class Camera {
         this.distance = newDistance;
     }
 
-    /**
-     * Computes a 3D world-space anchor point along the cursor ray.
-     * Prefers intersection with the stage floor (Y = 0) when looking downwards,
-     * falling back to the plane perpendicular to the camera view through {@link #target}.
-     */
-    private Vector3f computeCursorAnchor(float mouseX, float mouseY, int viewportWidth, int viewportHeight) {
+    private Vector3f computeDollyDirection(float mouseX, float mouseY, int viewportWidth, int viewportHeight) {
+        if (viewportWidth > 0 && viewportHeight > 0) {
+            Vector3f rayDir = computeCursorRayDirection(mouseX, mouseY, viewportWidth, viewportHeight);
+            if (rayDir != null) {
+                return rayDir;
+            }
+        }
+        Vector3f forward = new Vector3f(target).sub(position);
+        return forward.lengthSquared() > 1e-6f ? forward.normalize() : null;
+    }
+
+    private Vector3f computeCursorRayDirection(float mouseX, float mouseY, int viewportWidth, int viewportHeight) {
         float ndcX = (2.0f * mouseX) / viewportWidth - 1.0f;
         float ndcY = 1.0f - (2.0f * mouseY) / viewportHeight;
 
@@ -162,12 +184,26 @@ public class Camera {
 
         Vector3f nearPoint = invProjView.transformProject(new Vector3f(ndcX, ndcY, -1.0f));
         Vector3f farPoint = invProjView.transformProject(new Vector3f(ndcX, ndcY, 1.0f));
-        Vector3f rayDir = farPoint.sub(nearPoint).normalize();
+        Vector3f rayDir = farPoint.sub(nearPoint);
+        return rayDir.lengthSquared() > 1e-8f ? rayDir.normalize() : null;
+    }
+
+    /**
+     * Computes a 3D world-space anchor point along the cursor ray.
+     * Prefers intersection with the stage floor (Y = 0) when looking downwards,
+     * falling back to the plane perpendicular to the camera view through {@link #target}.
+     */
+    private Vector3f computeCursorAnchor(float mouseX, float mouseY, int viewportWidth, int viewportHeight) {
+        Vector3f rayDir = computeCursorRayDirection(mouseX, mouseY, viewportWidth, viewportHeight);
+        if (rayDir == null) {
+            return null;
+        }
 
         // Primary: intersect stage floor Y = 0
+        float maxFloorRange = Math.max(80.0f, distance * 10.0f);
         if (rayDir.y < -0.001f && position.y > 0.0f) {
             float tFloor = -position.y / rayDir.y;
-            if (tFloor > 0.0f && tFloor < 80.0f) {
+            if (tFloor > 0.0f && tFloor < maxFloorRange) {
                 return new Vector3f(position).fma(tFloor, rayDir);
             }
         }
