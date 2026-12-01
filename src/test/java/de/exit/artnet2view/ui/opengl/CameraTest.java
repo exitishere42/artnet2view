@@ -71,24 +71,39 @@ class CameraTest {
         assertThat(camera.getTarget().y).isGreaterThan(initialTargetY);
     }
 
+    private static void settleZoom(Camera camera) {
+        for (int i = 0; i < 40; i++) {
+            camera.update(0.016f);
+            camera.updateMatrices(1280.0f / 720.0f);
+        }
+    }
+
     @Test
-    @DisplayName("Scrolling mouse wheel up should zoom in (decrease distance)")
+    @DisplayName("Scrolling mouse wheel up should zoom in smoothly (decrease distance)")
     void scrollUpZoomsIn() {
         Camera camera = new Camera();
         float initialDistance = camera.getDistance();
 
         camera.onScroll(2.0f);
+        // Immediately after scroll, distance has not jumped instantaneously
+        assertThat(camera.getDistance()).isEqualTo(initialDistance);
 
-        assertThat(camera.getDistance()).isLessThan(initialDistance);
+        camera.update(0.016f);
+        float afterOneFrame = camera.getDistance();
+        assertThat(afterOneFrame).isLessThan(initialDistance);
+
+        settleZoom(camera);
+        assertThat(camera.getDistance()).isLessThan(afterOneFrame);
     }
 
     @Test
-    @DisplayName("Scrolling mouse wheel down should zoom out (increase distance)")
+    @DisplayName("Scrolling mouse wheel down should zoom out smoothly (increase distance)")
     void scrollDownZoomsOut() {
         Camera camera = new Camera();
         float initialDistance = camera.getDistance();
 
         camera.onScroll(-2.0f);
+        settleZoom(camera);
 
         assertThat(camera.getDistance()).isGreaterThan(initialDistance);
     }
@@ -102,6 +117,7 @@ class CameraTest {
         float initialDistance = camera.getDistance();
 
         camera.onScroll(1.0f, 1100.0f, 360.0f, 1280, 720);
+        settleZoom(camera);
 
         assertThat(camera.getDistance()).isLessThan(initialDistance);
         assertThat(camera.getTarget().x).isGreaterThan(initialTargetX);
@@ -115,6 +131,7 @@ class CameraTest {
         float initialTargetX = camera.getTarget().x;
 
         camera.onScroll(1.0f, 180.0f, 360.0f, 1280, 720);
+        settleZoom(camera);
 
         assertThat(camera.getTarget().x).isLessThan(initialTargetX);
     }
@@ -126,6 +143,7 @@ class CameraTest {
         camera.updateMatrices(1280.0f / 720.0f);
 
         camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
+        settleZoom(camera);
 
         assertThat(camera.getTarget().x).isCloseTo(0.0f, within(0.01f));
     }
@@ -136,9 +154,10 @@ class CameraTest {
         Camera camera = new Camera();
         camera.updateMatrices(1280.0f / 720.0f);
 
-        for (int i = 0; i < 40; i++) {
+        for (int i = 0; i < 60; i++) {
             camera.onScroll(-1.0f, 640.0f, 360.0f, 1280, 720);
         }
+        settleZoom(camera);
 
         assertThat(camera.getDistance()).isGreaterThan(500.0f);
         camera.updateMatrices(1280.0f / 720.0f);
@@ -151,17 +170,19 @@ class CameraTest {
         Camera camera = new Camera();
         camera.updateMatrices(1280.0f / 720.0f);
 
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 80; i++) {
             camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
+            camera.update(0.016f);
             camera.updateMatrices(1280.0f / 720.0f);
         }
+        settleZoom(camera);
 
         assertThat(camera.getDistance()).isCloseTo(0.05f, within(0.001f));
         float targetZBefore = camera.getTarget().z;
 
         // Scrolling further in should push target forward along look direction (-Z at yaw=0)
         camera.onScroll(3.0f, 640.0f, 360.0f, 1280, 720);
-        camera.updateMatrices(1280.0f / 720.0f);
+        settleZoom(camera);
 
         assertThat(camera.getDistance()).isCloseTo(0.05f, within(0.001f));
         assertThat(camera.getTarget().z).isLessThan(targetZBefore);
@@ -174,9 +195,10 @@ class CameraTest {
     @DisplayName("Panning still moves target smoothly at minimum orbit distance")
     void panWorksAtMinimalDistance() {
         Camera camera = new Camera();
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 80; i++) {
             camera.onScroll(1.0f, 640.0f, 360.0f, 1280, 720);
         }
+        settleZoom(camera);
         float initialX = camera.getTarget().x;
 
         camera.onPan(50.0f, 0.0f);

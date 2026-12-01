@@ -161,10 +161,16 @@ public class LwjglStageWindow {
         camera.updateMatrices((float) windowWidth / windowHeight);
 
         Matrix4f modelMatrix = new Matrix4f();
+        double lastFrameTime = glfwGetTime();
 
         while (!glfwWindowShouldClose(window) && runningFlag.get()) {
+            double now = glfwGetTime();
+            float dt = (float) Math.min(0.1, Math.max(0.0001, now - lastFrameTime));
+            lastFrameTime = now;
+
             glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+            camera.update(dt);
             camera.updateMatrices((float) windowWidth / windowHeight);
             Matrix4f view = camera.getViewMatrix();
             Matrix4f proj = camera.getProjectionMatrix();

@@ -11,9 +11,12 @@ public class Camera {
 
     private static final float MIN_DISTANCE = 0.05f;
     private static final float MAX_DISTANCE = 100_000.0f;
+    private static final float ZOOM_DAMPING_SPEED = 16.0f;
 
     private final Vector3f target = new Vector3f(0.0f, 1.8f, 2.0f);
+    private final Vector3f desiredTarget = new Vector3f(0.0f, 1.8f, 2.0f);
     private float distance = 16.0f;
+    private float desiredDistance = 16.0f;
     private float yaw = 0.0f;     // Rotation in degrees around Y axis
     private float pitch = 22.0f;  // Elevation in degrees above ground
     private float fov = 45.0f;    // Field of view in degrees
@@ -97,12 +100,33 @@ public class Camera {
         float upZ = -sinPitch * cosYaw;
 
         float panSpeed = Math.max(distance, 0.25f) * 0.0015f;
-        target.x -= rightX * deltaX * panSpeed;
-        target.z -= rightZ * deltaX * panSpeed;
+        float panX = -rightX * deltaX * panSpeed + upX * deltaY * panSpeed;
+        float panY = upY * deltaY * panSpeed;
+        float panZ = -rightZ * deltaX * panSpeed + upZ * deltaY * panSpeed;
 
-        target.x += upX * deltaY * panSpeed;
-        target.y += upY * deltaY * panSpeed;
-        target.z += upZ * deltaY * panSpeed;
+        target.add(panX, panY, panZ);
+        desiredTarget.add(panX, panY, panZ);
+    }
+
+    /**
+     * Advances smooth camera zoom interpolation by one frame.
+     *
+     * @param deltaSeconds elapsed frame time in seconds
+     */
+    public void update(float deltaSeconds) {
+        if (deltaSeconds <= 0.0f) {
+            return;
+        }
+        float alpha = 1.0f - (float) Math.exp(-ZOOM_DAMPING_SPEED * deltaSeconds);
+        distance += (desiredDistance - distance) * alpha;
+        target.lerp(desiredTarget, alpha);
+
+        if (Math.abs(desiredDistance - distance) < 1e-4f) {
+            distance = desiredDistance;
+        }
+        if (target.distanceSquared(desiredTarget) < 1e-7f) {
+            target.set(desiredTarget);
+        }
     }
 
     /**
@@ -130,35 +154,35 @@ public class Camera {
             return;
         }
 
-        float oldDistance = this.distance;
-        float zoomFactor = (float) Math.pow(0.88, scrollDelta);
-        float rawNewDistance = oldDistance * zoomFactor;
+        float oldDesiredDistance = this.desiredDistance;
+        float zoomFactor = (float) Math.pow(0.92, scrollDelta);
+        float rawNewDistance = oldDesiredDistance * zoomFactor;
 
         if (scrollDelta > 0.0f && rawNewDistance <= MIN_DISTANCE) {
-            this.distance = MIN_DISTANCE;
+            this.desiredDistance = MIN_DISTANCE;
             Vector3f dollyDir = computeDollyDirection(mouseX, mouseY, viewportWidth, viewportHeight);
             if (dollyDir != null) {
-                float step = Math.max(0.15f, Math.abs(scrollDelta) * 0.35f);
-                target.fma(step, dollyDir);
+                float step = Math.max(0.08f, Math.abs(scrollDelta) * 0.20f);
+                desiredTarget.fma(step, dollyDir);
             }
             return;
         }
 
         float newDistance = Math.max(MIN_DISTANCE, Math.min(MAX_DISTANCE, rawNewDistance));
 
-        if (viewportWidth > 0 && viewportHeight > 0 && oldDistance > 0.0001f && newDistance != oldDistance) {
+        if (viewportWidth > 0 && viewportHeight > 0 && oldDesiredDistance > 0.0001f && newDistance != oldDesiredDistance) {
             Vector3f anchor = computeCursorAnchor(mouseX, mouseY, viewportWidth, viewportHeight);
             if (anchor != null) {
-                float ratio = newDistance / oldDistance;
-                target.set(
-                        anchor.x + (target.x - anchor.x) * ratio,
-                        anchor.y + (target.y - anchor.y) * ratio,
-                        anchor.z + (target.z - anchor.z) * ratio
+                float ratio = newDistance / oldDesiredDistance;
+                desiredTarget.set(
+                        anchor.x + (desiredTarget.x - anchor.x) * ratio,
+                        anchor.y + (desiredTarget.y - anchor.y) * ratio,
+                        anchor.z + (desiredTarget.z - anchor.z) * ratio
                 );
             }
         }
 
-        this.distance = newDistance;
+        this.desiredDistance = newDistance;
     }
 
     private Vector3f computeDollyDirection(float mouseX, float mouseY, int viewportWidth, int viewportHeight) {
