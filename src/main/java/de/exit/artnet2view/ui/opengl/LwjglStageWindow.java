@@ -252,8 +252,8 @@ public class LwjglStageWindow {
                     solidShader.setUniform("uModel", modelMatrix);
                     modelLibrary.getMovingHeadHeadMesh().render();
                 } else {
-                    Mesh fMesh = modelLibrary.getFixtureMesh(f.type());
-                    float modelScale = ModelLibrary.getFixtureModelScale(f.type());
+                    Mesh fMesh = modelLibrary.getFixtureMesh(f);
+                    float modelScale = ModelLibrary.getFixtureModelScale(f);
                     modelMatrix.identity()
                             .translate(state.worldPos())
                             .rotateY((float) Math.toRadians(state.yaw()))

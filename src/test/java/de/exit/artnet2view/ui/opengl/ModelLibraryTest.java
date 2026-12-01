@@ -1,10 +1,13 @@
 package de.exit.artnet2view.ui.opengl;
 
+import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
+import de.exit.artnet2view.core.model.Transform3D;
 import de.exit.artnet2view.core.model.TrussType;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -76,6 +79,30 @@ class ModelLibraryTest {
         assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_SPOT)).isEqualTo(1.0f);
         assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_ZQ02040)).isEqualTo(1.0f);
         assertThat(ModelLibrary.getFixtureModelScale(FixtureType.MOVING_HEAD_ZQ02040_13CH)).isEqualTo(1.0f);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "Stairville - DuoBlind 200 WW, stairville_duoblind_200_ww.obj",
+            "EUROLIGHT - DMX-Gigastrobe, eurolight_dmx_gigastrobe.obj",
+            "INVOLIGHT - COBPAR65T, involight_cobpar65t.obj",
+            "INVOLIGHT - COBPAR70WH, involight_cobpar70wh.obj",
+            "INVOLIGHT - COBPAR90T/BK, involight_cobpar90t_bk.obj",
+            "INVOLIGHT - COBPAR100W, involight_cobpar100w.obj",
+            "Cameo Flat Pro 7 (L1), cameo_flat_pro_7.obj"
+    })
+    @DisplayName("Custom QXF fixture names resolve to their dedicated 1:1 OBJ models")
+    void customFixturesResolveToDedicatedObjModels(String fixtureName, String expectedObj) {
+        Fixture fixture = new Fixture(1L, fixtureName, FixtureType.LED_BAR, 0, 1, 3,
+                new Transform3D(0, 0, 0, 0, 0, 0), false, false, 60.0, null);
+
+        assertThat(ModelLibrary.resolveFixtureModelResource(fixture)).isEqualTo(expectedObj);
+        assertThat(ModelLibrary.getFixtureModelScale(fixture)).isEqualTo(1.0f);
+
+        ObjLoader.MeshData data = ModelLibrary.loadFixtureMeshData(fixture);
+        assertThat(data).isNotNull();
+        assertThat(data.vertices().length).isGreaterThan(100);
+        assertThat(data.indices().length).isGreaterThan(50);
     }
 
     @Test

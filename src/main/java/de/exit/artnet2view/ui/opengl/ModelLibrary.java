@@ -1,5 +1,6 @@
 package de.exit.artnet2view.ui.opengl;
 
+import de.exit.artnet2view.core.model.Fixture;
 import de.exit.artnet2view.core.model.FixtureType;
 import de.exit.artnet2view.core.model.TrussType;
 import org.slf4j.Logger;
@@ -8,6 +9,8 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -20,7 +23,7 @@ public final class ModelLibrary {
     private static final String MODELS_BASE_PATH = "/de/exit/artnet2view/models/";
 
     private final Map<TrussType, Mesh> trussMeshes = new EnumMap<>(TrussType.class);
-    private final Map<FixtureType, Mesh> fixtureMeshes = new EnumMap<>(FixtureType.class);
+    private final Map<String, Mesh> namedFixtureMeshes = new HashMap<>();
     private Mesh movingHeadBaseMesh;
     private Mesh movingHeadYokeMesh;
     private Mesh movingHeadHeadMesh;
@@ -37,6 +40,19 @@ public final class ModelLibrary {
     }
 
     /**
+     * Returns the cached OpenGL mesh for the given fixture (resolved by model name and type).
+     * Must be called on the active OpenGL context thread.
+     *
+     * @param fixture fixture instance
+     * @return GPU mesh
+     */
+    public Mesh getFixtureMesh(Fixture fixture) {
+        String resource = resolveFixtureModelResource(fixture);
+        String cacheKey = resource != null ? resource : "__FALLBACK_CUBE__";
+        return namedFixtureMeshes.computeIfAbsent(cacheKey, k -> loadFixtureMeshData(fixture).createMesh());
+    }
+
+    /**
      * Returns the cached OpenGL mesh for the given fixture type.
      * Must be called on the active OpenGL context thread.
      *
@@ -44,7 +60,9 @@ public final class ModelLibrary {
      * @return GPU mesh
      */
     public Mesh getFixtureMesh(FixtureType type) {
-        return fixtureMeshes.computeIfAbsent(type, t -> loadFixtureMeshData(t).createMesh());
+        String resource = resolveFixtureModelResource(null, type);
+        String cacheKey = resource != null ? resource : "__FALLBACK_CUBE__";
+        return namedFixtureMeshes.computeIfAbsent(cacheKey, k -> loadFixtureMeshData(type).createMesh());
     }
 
     /**
@@ -95,10 +113,10 @@ public final class ModelLibrary {
         }
         trussMeshes.clear();
 
-        for (Mesh mesh : fixtureMeshes.values()) {
+        for (Mesh mesh : namedFixtureMeshes.values()) {
             mesh.cleanup();
         }
-        fixtureMeshes.clear();
+        namedFixtureMeshes.clear();
 
         if (movingHeadBaseMesh != null) {
             movingHeadBaseMesh.cleanup();
@@ -139,17 +157,60 @@ public final class ModelLibrary {
     }
 
     /**
+     * Resolves the OBJ filename for a fixture based on its model name and type.
+     *
+     * @param fixture fixture instance
+     * @return OBJ resource filename, or {@code null} if no dedicated model exists
+     */
+    public static String resolveFixtureModelResource(Fixture fixture) {
+        if (fixture == null) {
+            return null;
+        }
+        return resolveFixtureModelResource(fixture.name(), fixture.type());
+    }
+
+    private static String resolveFixtureModelResource(String name, FixtureType type) {
+        if (name != null) {
+            String key = name.toLowerCase(Locale.ROOT).replaceAll("[\\s\\-_/]", "");
+            if (key.contains("duoblind")) return "stairville_duoblind_200_ww.obj";
+            if (key.contains("gigastrobe")) return "eurolight_dmx_gigastrobe.obj";
+            if (key.contains("cobpar65")) return "involight_cobpar65t.obj";
+            if (key.contains("cobpar70")) return "involight_cobpar70wh.obj";
+            if (key.contains("cobpar90")) return "involight_cobpar90t_bk.obj";
+            if (key.contains("cobpar100")) return "involight_cobpar100w.obj";
+            if (key.contains("flatpro7")) return "cameo_flat_pro_7.obj";
+        }
+        if (type == FixtureType.LED_PAR) {
+            return "cameo_flat_pro_7.obj";
+        }
+        return null;
+    }
+
+    /**
+     * Loads CPU-side mesh data for a fixture (from OBJ resource if available, otherwise unit cube fallback).
+     *
+     * @param fixture fixture instance
+     * @return mesh data
+     */
+    public static ObjLoader.MeshData loadFixtureMeshData(Fixture fixture) {
+        String resourceName = resolveFixtureModelResource(fixture);
+        if (resourceName != null) {
+            ObjLoader.MeshData loaded = tryLoadObjResource(resourceName);
+            if (loaded != null) {
+                return loaded;
+            }
+        }
+        return createFallbackCubeData();
+    }
+
+    /**
      * Loads CPU-side mesh data for a fixture type (from OBJ resource if available, otherwise unit cube fallback).
      *
      * @param type fixture type
      * @return mesh data
      */
     public static ObjLoader.MeshData loadFixtureMeshData(FixtureType type) {
-        String resourceName = switch (type) {
-            case LED_PAR -> "cameo_flat_pro_7.obj";
-            default -> null;
-        };
-
+        String resourceName = resolveFixtureModelResource(null, type);
         if (resourceName != null) {
             ObjLoader.MeshData loaded = tryLoadObjResource(resourceName);
             if (loaded != null) {
@@ -187,6 +248,23 @@ public final class ModelLibrary {
     public static ObjLoader.MeshData loadMovingHeadHeadData() {
         ObjLoader.MeshData loaded = tryLoadObjResource("uking_zq02040_head.obj");
         return loaded != null ? loaded : createFallbackCubeData();
+    }
+
+    /**
+     * Returns the uniform scale factor to apply to the model matrix for a given fixture.
+     * Dedicated 1:1 meter OBJ models return {@code 1.0f}; placeholder cubes return {@code 0.32f}.
+     *
+     * @param fixture fixture instance
+     * @return model scale factor
+     */
+    public static float getFixtureModelScale(Fixture fixture) {
+        if (fixture == null) {
+            return 0.32f;
+        }
+        if (resolveFixtureModelResource(fixture) != null || (fixture.type() != null && fixture.type().isMovingHead())) {
+            return 1.0f;
+        }
+        return 0.32f;
     }
 
     /**
