@@ -83,15 +83,21 @@ public class ProjectExplorerView extends VBox {
     private final RigService rigService;
     private final Runnable onSelectionChanged;
     private final Runnable onStageModified;
+    private final Runnable onPasteRequested;
 
     private final TreeView<ExplorerNode> treeView;
     private final TreeItem<ExplorerNode> rootItem;
     private boolean suppressSelectionEvent = false;
 
     public ProjectExplorerView(RigService rigService, Runnable onSelectionChanged, Runnable onStageModified) {
+        this(rigService, onSelectionChanged, onStageModified, null);
+    }
+
+    public ProjectExplorerView(RigService rigService, Runnable onSelectionChanged, Runnable onStageModified, Runnable onPasteRequested) {
         this.rigService = Objects.requireNonNull(rigService, "rigService must not be null");
         this.onSelectionChanged = onSelectionChanged;
         this.onStageModified = onStageModified;
+        this.onPasteRequested = onPasteRequested;
 
         getStyleClass().add("project-explorer-view");
         VBox.setVgrow(this, Priority.ALWAYS);
@@ -107,6 +113,7 @@ public class ProjectExplorerView extends VBox {
         VBox.setVgrow(treeView, Priority.ALWAYS);
 
         treeView.setCellFactory(tv -> new ExplorerTreeCell());
+        treeView.setContextMenu(buildContextMenu());
 
         treeView.getSelectionModel().getSelectedItems().addListener((ListChangeListener<TreeItem<ExplorerNode>>) c -> {
             if (suppressSelectionEvent) {
@@ -170,7 +177,7 @@ public class ProjectExplorerView extends VBox {
 
             // 1. Moving Heads Folder
             var movingHeads = project.getFixtures().stream()
-                    .filter(f -> f.type() == FixtureType.MOVING_HEAD_ZQ02040)
+                    .filter(f -> f.type() != null && f.type().isMovingHead())
                     .toList();
             String mhTitle = "Moving Heads (" + movingHeads.size() + ")";
             ExplorerNode mhFolderNode = new ExplorerNode("folder_mh", mhTitle, "",
@@ -185,11 +192,11 @@ public class ProjectExplorerView extends VBox {
                 mhFolderItem.getChildren().add(new TreeItem<>(fixNode));
             }
 
-            // 2. PAR Lights Folder
+            // 2. PAR & LED Lights Folder (all non-moving-head fixtures)
             var pars = project.getFixtures().stream()
-                    .filter(f -> f.type() == FixtureType.LED_PAR)
+                    .filter(f -> f.type() == null || !f.type().isMovingHead())
                     .toList();
-            String parTitle = "PAR-Scheinwerfer (" + pars.size() + ")";
+            String parTitle = "PAR-Scheinwerfer & LED (" + pars.size() + ")";
             ExplorerNode parFolderNode = new ExplorerNode("folder_par", parTitle, "",
                     NodeType.FOLDER_PARS, true, LucideIcon.BOX, "#F59E0B", null, null);
             TreeItem<ExplorerNode> parFolderItem = new TreeItem<>(parFolderNode);
@@ -326,5 +333,42 @@ public class ProjectExplorerView extends VBox {
 
             setGraphic(layout);
         }
+    }
+
+    /**
+     * Returns the underlying TreeView instance.
+     *
+     * @return the explorer TreeView
+     */
+    public TreeView<ExplorerNode> getTreeView() {
+        return treeView;
+    }
+
+    private ContextMenu buildContextMenu() {
+        ContextMenu cm = new ContextMenu();
+
+        MenuItem miCopy = new MenuItem("Kopieren");
+        miCopy.setOnAction(e -> rigService.copySelection());
+
+        MenuItem miPaste = new MenuItem("Einfügen");
+        miPaste.setOnAction(e -> {
+            if (onPasteRequested != null) {
+                onPasteRequested.run();
+            }
+        });
+
+        MenuItem miDelete = new MenuItem("Löschen");
+        miDelete.setOnAction(e -> {
+            if (!rigService.getSelectedFixtures().isEmpty() || rigService.getSelectedTruss() != null) {
+                rigService.deleteSelection();
+                if (onStageModified != null) {
+                    onStageModified.run();
+                }
+                rebuildTree();
+            }
+        });
+
+        cm.getItems().addAll(miCopy, miPaste, new SeparatorMenuItem(), miDelete);
+        return cm;
     }
 }

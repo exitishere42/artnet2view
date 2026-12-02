@@ -123,7 +123,18 @@ public class RightDockView extends VBox {
         header.getChildren().addAll(tabButtonGroup, spacer, btnAdd);
 
         // 2. Views
-        this.projectExplorerView = new ProjectExplorerView(rigService, this::showInspectorTab, onStageModified);
+        this.projectExplorerView = new ProjectExplorerView(
+                rigService,
+                this::showInspectorTab,
+                onStageModified,
+                () -> {
+                    if (rigService.pasteSelection(this.idGenerator)) {
+                        if (onStageModified != null) {
+                            onStageModified.run();
+                        }
+                    }
+                }
+        );
         this.fixtureInspector = new FixtureInspector(rigService, onFixtureUpdated, onStageModified);
 
         StackPane contentPane = new StackPane(projectExplorerView, fixtureInspector);
