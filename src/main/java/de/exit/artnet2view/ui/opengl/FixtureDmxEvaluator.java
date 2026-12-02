@@ -178,7 +178,7 @@ public final class FixtureDmxEvaluator {
                     intensity = 0.0f;
                 }
             }
-        } else if (shutter > 10) {
+        } else if (shutter > 10 && shutter < 250) {
             double freqHz = 1.0 + ((shutter - 10) / 245.0) * 11.0;
             double phase = (timeSeconds * freqHz) % 1.0;
             if (phase < 0.0) phase += 1.0;

@@ -202,4 +202,27 @@ class FixtureDmxEvaluatorTest {
         assertThat(flashOn.intensity()).isEqualTo(1.0f);
         assertThat(flashOff.intensity()).isEqualTo(0.0f);
     }
+
+    @Test
+    @DisplayName("Non-strobe fixtures with shutter=255 (Shutter Open) do not flicker")
+    void nonStrobeFixtureWithShutterOpenDoesNotFlicker() {
+        DmxMode mode = new DmxMode("2 Channel", List.of(
+                new ChannelDefinition(1, "Dimmer", ChannelType.DIMMER, 0, false),
+                new ChannelDefinition(2, "Shutter", ChannelType.SHUTTER, 0, false)
+        ));
+        Fixture par = new Fixture(10L, "Cameo Studio PAR", FixtureType.LED_PAR, 0, 1, 2,
+                new Transform3D(0, -4.0, 0, 0, 0, 0), false, false, 25.0, mode);
+
+        DmxUniverseBuffer buffer = new DmxUniverseBuffer();
+        buffer.setChannel(0, 1, 255); // Full dimmer
+        buffer.setChannel(0, 2, 255); // Shutter Open
+
+        FixtureDmxEvaluator.LightState t1 = FixtureDmxEvaluator.evaluate(par, buffer, 0.005);
+        FixtureDmxEvaluator.LightState t2 = FixtureDmxEvaluator.evaluate(par, buffer, 0.05);
+        FixtureDmxEvaluator.LightState t3 = FixtureDmxEvaluator.evaluate(par, buffer, 0.50);
+
+        assertThat(t1.intensity()).isEqualTo(1.0f);
+        assertThat(t2.intensity()).isEqualTo(1.0f);
+        assertThat(t3.intensity()).isEqualTo(1.0f);
+    }
 }
