@@ -70,4 +70,21 @@ class RenderControlViewTest {
         assertThat(view.getFixtureCountLabel().getText()).contains("16");
         assertThat(view.getTrussCountLabel().getText()).contains("4");
     }
+
+    @Test
+    @DisplayName("Should initialize haze slider at 35% and notify listener on change")
+    void shouldProvideHazeSliderWithCallback() {
+        RenderControlView view = new RenderControlView();
+
+        assertThat(view.getHazeSlider()).isNotNull();
+        assertThat(view.getHazeDensity()).isEqualTo(0.35f);
+
+        java.util.concurrent.atomic.AtomicReference<Float> received = new java.util.concurrent.atomic.AtomicReference<>();
+        view.setOnHazeChanged(received::set);
+
+        view.getHazeSlider().setValue(0.85);
+
+        assertThat(view.getHazeDensity()).isCloseTo(0.85f, org.assertj.core.api.Assertions.within(0.001f));
+        assertThat(received.get()).isCloseTo(0.85f, org.assertj.core.api.Assertions.within(0.001f));
+    }
 }

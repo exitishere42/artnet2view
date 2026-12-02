@@ -3,10 +3,12 @@ package de.exit.artnet2view.ui.components;
 import de.exit.artnet2view.ui.theme.LucideIcon;
 import de.exit.artnet2view.ui.theme.ThemeConstants;
 import javafx.application.Platform;
+import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Slider;
 import javafx.scene.layout.*;
 import javafx.scene.paint.Color;
 
@@ -23,6 +25,8 @@ public class RenderControlView extends StackPane {
 
     private final Button renderButton;
     private final Label statusBadge;
+    private final Slider hazeSlider;
+    private final Label hazeValueLabel;
     private final Label projectSummaryLabel;
     private final Label fixtureCountLabel;
     private final Label trussCountLabel;
@@ -31,6 +35,7 @@ public class RenderControlView extends StackPane {
 
     private boolean visualizerRunning = false;
     private Runnable onToggleRender;
+    private Consumer<Float> onHazeChanged;
 
     /**
      * Constructs the RenderControlView dashboard.
@@ -128,9 +133,58 @@ public class RenderControlView extends StackPane {
         infoGrid.add(uTitle, 0, 4);
         infoGrid.add(universeCountLabel, 1, 4);
 
-        card.getChildren().addAll(statusBadge, renderButton, infoGrid);
+        Label hazeLabel = createHeaderLabel("Haze");
+        this.hazeSlider = new Slider(0.0, 1.0, 0.35);
+        this.hazeSlider.setBlockIncrement(0.05);
+        this.hazeSlider.setMaxWidth(Double.MAX_VALUE);
+        HBox.setHgrow(this.hazeSlider, Priority.ALWAYS);
+
+        this.hazeValueLabel = createValueLabel("35 %");
+        this.hazeValueLabel.setMinWidth(44);
+        this.hazeValueLabel.setAlignment(Pos.CENTER_RIGHT);
+
+        this.hazeSlider.valueProperty().addListener((obs, oldVal, newVal) -> {
+            float density = newVal.floatValue();
+            this.hazeValueLabel.setText(Math.round(density * 100.0f) + " %");
+            if (onHazeChanged != null) {
+                onHazeChanged.accept(density);
+            }
+        });
+
+        HBox hazeRow = new HBox(12, hazeLabel, hazeSlider, hazeValueLabel);
+        hazeRow.setAlignment(Pos.CENTER_LEFT);
+        hazeRow.setMaxWidth(Double.MAX_VALUE);
+
+        card.getChildren().addAll(statusBadge, renderButton, hazeRow, infoGrid);
         contentBox.getChildren().addAll(titleBox, card);
         getChildren().add(contentBox);
+    }
+
+    /**
+     * Returns the Haze slider control.
+     *
+     * @return the Haze slider
+     */
+    public Slider getHazeSlider() {
+        return hazeSlider;
+    }
+
+    /**
+     * Returns the current Haze density in range [0.0, 1.0].
+     *
+     * @return current Haze density
+     */
+    public float getHazeDensity() {
+        return (float) hazeSlider.getValue();
+    }
+
+    /**
+     * Sets the callback invoked whenever the Haze slider value changes.
+     *
+     * @param onHazeChanged callback receiving the new Haze density in [0.0, 1.0]
+     */
+    public void setOnHazeChanged(Consumer<Float> onHazeChanged) {
+        this.onHazeChanged = onHazeChanged;
     }
 
     private Label createHeaderLabel(String text) {

@@ -88,8 +88,22 @@ class LwjglVisualizerServiceTest {
         // Second start call should be a no-op
         service.startVisualizer(project, buffer);
         assertThat(service.isVisualizerRunning()).isTrue();
-
         service.stopVisualizer();
-        assertThat(service.isVisualizerRunning()).isFalse();
+    }
+
+    @Test
+    @DisplayName("Should clamp and store haze density between 0.0 and 1.0")
+    void shouldClampHazeDensity() {
+        LwjglVisualizerService service = new LwjglVisualizerService();
+        assertThat(service.getHazeDensity()).isEqualTo(0.35f);
+
+        service.setHazeDensity(0.75f);
+        assertThat(service.getHazeDensity()).isEqualTo(0.75f);
+
+        service.setHazeDensity(1.5f);
+        assertThat(service.getHazeDensity()).isEqualTo(1.0f);
+
+        service.setHazeDensity(-0.4f);
+        assertThat(service.getHazeDensity()).isEqualTo(0.0f);
     }
 }

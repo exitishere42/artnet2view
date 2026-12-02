@@ -170,6 +170,7 @@ public final class StageShaders {
             uniform vec3 uColor;
             uniform float uIntensity;
             uniform float uBeamLength;
+            uniform float uHazeDensity;
             uniform vec3 uViewPos;
             
             void main() {
@@ -183,8 +184,9 @@ public final class StageShaders {
                 vec3 norm = normalize(Normal);
                 float softEdge = pow(abs(dot(viewDir, norm)), 1.6);
                 
-                float alpha = softEdge * lengthFade * uIntensity * 0.16;
-                alpha = clamp(alpha, 0.0, 0.65);
+                float hazeFactor = clamp(uHazeDensity, 0.0, 1.0) * 0.48;
+                float alpha = softEdge * lengthFade * uIntensity * hazeFactor;
+                alpha = clamp(alpha, 0.0, 0.85);
                 
                 FragColor = vec4(uColor * alpha, alpha);
             }

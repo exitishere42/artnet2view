@@ -94,6 +94,7 @@ public class Artnet2viewApplication extends Application {
             }
         });
         visualizerService.setOnStatusChanged(renderControlView::setVisualizerRunning);
+        renderControlView.setOnHazeChanged(visualizerService::setHazeDensity);
         root.setCenter(renderControlView);
 
         // Right Dock: Project Explorer & Fixture Inspector

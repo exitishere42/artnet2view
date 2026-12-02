@@ -33,6 +33,7 @@ public class LwjglVisualizerService {
     private final WindowRunner windowRunner;
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicReference<RigProject> projectRef = new AtomicReference<>();
+    private final AtomicReference<Float> hazeDensityRef = new AtomicReference<>(0.35f);
     private Thread visualizerThread;
     private Consumer<Boolean> onStatusChanged;
 
@@ -40,10 +41,10 @@ public class LwjglVisualizerService {
      * Constructs service with default OpenGL window runner.
      */
     public LwjglVisualizerService() {
-        this((pRef, buf, flag) -> {
-            LwjglStageWindow window = new LwjglStageWindow(pRef, buf, flag);
+        this.windowRunner = (pRef, buf, flag) -> {
+            LwjglStageWindow window = new LwjglStageWindow(pRef, buf, flag, this::getHazeDensity);
             window.run();
-        });
+        };
     }
 
     /**
@@ -53,6 +54,25 @@ public class LwjglVisualizerService {
      */
     public LwjglVisualizerService(WindowRunner windowRunner) {
         this.windowRunner = windowRunner != null ? windowRunner : (pRef, buf, flag) -> {};
+    }
+
+    /**
+     * Sets the volumetric haze density factor for the 3D beam shader.
+     *
+     * @param density haze density between {@code 0.0} (no haze) and {@code 1.0} (dense haze)
+     */
+    public void setHazeDensity(float density) {
+        float clamped = Math.max(0.0f, Math.min(1.0f, density));
+        hazeDensityRef.set(clamped);
+    }
+
+    /**
+     * Returns the current volumetric haze density factor ({@code 0.0} to {@code 1.0}).
+     *
+     * @return haze density
+     */
+    public float getHazeDensity() {
+        return hazeDensityRef.get();
     }
 
     /**

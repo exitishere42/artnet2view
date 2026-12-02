@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 import static org.lwjgl.glfw.GLFW.*;
 import static org.lwjgl.opengl.GL11.*;
@@ -35,6 +36,7 @@ public class LwjglStageWindow {
     private final AtomicReference<RigProject> projectRef;
     private final DmxUniverseBuffer dmxBuffer;
     private final AtomicBoolean runningFlag;
+    private final Supplier<Float> hazeDensitySupplier;
 
     private long window = NULL;
     private final Camera camera = new Camera();
@@ -54,9 +56,27 @@ public class LwjglStageWindow {
      * @param runningFlag atomic flag controlling loop execution
      */
     public LwjglStageWindow(AtomicReference<RigProject> projectRef, DmxUniverseBuffer dmxBuffer, AtomicBoolean runningFlag) {
+        this(projectRef, dmxBuffer, runningFlag, () -> 0.35f);
+    }
+
+    /**
+     * Constructs the GLFW OpenGL stage visualizer window with live haze density supplier.
+     *
+     * @param projectRef          reference to active rig project
+     * @param dmxBuffer           DMX universe buffer
+     * @param runningFlag         atomic flag controlling loop execution
+     * @param hazeDensitySupplier supplier returning current haze density (0.0 - 1.0)
+     */
+    public LwjglStageWindow(
+            AtomicReference<RigProject> projectRef,
+            DmxUniverseBuffer dmxBuffer,
+            AtomicBoolean runningFlag,
+            Supplier<Float> hazeDensitySupplier
+    ) {
         this.projectRef = projectRef;
         this.dmxBuffer = dmxBuffer;
         this.runningFlag = runningFlag;
+        this.hazeDensitySupplier = hazeDensitySupplier != null ? hazeDensitySupplier : () -> 0.35f;
     }
 
     /**
@@ -300,6 +320,7 @@ public class LwjglStageWindow {
                 beamShader.setUniform("uBottomRadius", renderBottomRadius);
                 beamShader.setUniform("uBeamLength", renderLength);
                 beamShader.setUniform("uLensOffsetY", beamOrigin.lensOffsetY());
+                beamShader.setUniform("uHazeDensity", hazeDensitySupplier.get());
 
                 // Orient frustum from fixture lens along beam direction
                 modelMatrix.identity()
