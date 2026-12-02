@@ -291,9 +291,14 @@ public class LwjglStageWindow {
                 beamShader.setUniform("uViewPos", camPos);
                 beamShader.setUniform("uColor", state.color());
                 beamShader.setUniform("uIntensity", state.intensity());
+                // Extend cone past floor center hit so even the shallowest top edge reaches Y=0 (clipped by fragment shader)
+                float rawLength = Math.max(0.2f, state.beamLength() + beamOrigin.lensOffsetY());
+                float renderLength = state.hitsFloor() ? rawLength * 1.6f : rawLength;
+                float renderBottomRadius = state.hitsFloor() ? state.baseRadius() * 1.6f : state.baseRadius();
+
                 beamShader.setUniform("uTopRadius", beamOrigin.topRadius());
-                beamShader.setUniform("uBottomRadius", state.baseRadius());
-                beamShader.setUniform("uBeamLength", Math.max(0.2f, state.beamLength() + beamOrigin.lensOffsetY()));
+                beamShader.setUniform("uBottomRadius", renderBottomRadius);
+                beamShader.setUniform("uBeamLength", renderLength);
                 beamShader.setUniform("uLensOffsetY", beamOrigin.lensOffsetY());
 
                 // Orient frustum from fixture lens along beam direction

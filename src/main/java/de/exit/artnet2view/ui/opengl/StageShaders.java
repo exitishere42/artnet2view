@@ -84,7 +84,7 @@ public final class StageShaders {
                     }
                 }
                 
-                vec3 result = ambient + (totalDiffuse * uBaseColor * 3.5) + (totalSpecular * 0.4);
+                vec3 result = ambient + (totalDiffuse * uBaseColor * 1.3) + (totalSpecular * 0.25);
                 FragColor = vec4(result, 1.0);
             }
             """;
@@ -173,16 +173,18 @@ public final class StageShaders {
             uniform vec3 uViewPos;
             
             void main() {
+                if (WorldPos.y < 0.0) {
+                    discard;
+                }
                 float t = clamp(-LocalPos.y, 0.0, 1.0);
-                float lengthFade = 1.0 - t * 0.45;
+                float lengthFade = (1.0 - t * 0.65) * smoothstep(0.0, 0.04, t);
                 
                 vec3 viewDir = normalize(uViewPos - WorldPos);
                 vec3 norm = normalize(Normal);
-                float rim = 1.0 - abs(dot(viewDir, norm));
-                float rimFactor = pow(rim, 1.2);
+                float softEdge = pow(abs(dot(viewDir, norm)), 1.6);
                 
-                float alpha = uIntensity * lengthFade * (0.35 + 0.50 * rimFactor);
-                alpha = clamp(alpha, 0.0, 0.95);
+                float alpha = softEdge * lengthFade * uIntensity * 0.16;
+                alpha = clamp(alpha, 0.0, 0.65);
                 
                 FragColor = vec4(uColor * alpha, alpha);
             }
