@@ -69,11 +69,11 @@ public final class StageShaders {
                     float spotFactor = clamp((theta - uSpotlights[i].outerCutoff) / max(epsilon, 0.0001), 0.0, 1.0);
                     
                     if (spotFactor > 0.0 && dist < uSpotlights[i].range) {
-                        float atten = clamp(1.0 - (dist / uSpotlights[i].range), 0.0, 1.0);
-                        atten = atten * atten;
+                        float rangeFade = clamp(1.0 - (dist / uSpotlights[i].range), 0.0, 1.0);
+                        float atten = (rangeFade * rangeFade) / (1.0 + 0.045 * dist * dist);
                         
                         float diff = max(dot(norm, lightDir), 0.0);
-                        vec3 diffuse = diff * uSpotlights[i].color * (uSpotlights[i].intensity * 1.5) * atten * spotFactor;
+                        vec3 diffuse = diff * uSpotlights[i].color * (uSpotlights[i].intensity * 2.2) * atten * spotFactor;
                         
                         vec3 halfwayDir = normalize(lightDir + viewDir);
                         float spec = pow(max(dot(norm, halfwayDir), 0.0), 32.0);
@@ -84,7 +84,11 @@ public final class StageShaders {
                     }
                 }
                 
-                vec3 result = ambient + (totalDiffuse * uBaseColor * 1.3) + (totalSpecular * 0.25);
+                vec3 result = ambient + (totalDiffuse * uBaseColor * 1.35) + (totalSpecular * 0.25);
+                // ACES Filmic Tone Mapping + Gamma Correction
+                vec3 x = result;
+                vec3 acesFilm = clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+                result = pow(acesFilm, vec3(1.0 / 2.2));
                 FragColor = vec4(result, 1.0);
             }
             """;
@@ -182,10 +186,13 @@ public final class StageShaders {
                 
                 vec3 viewDir = normalize(uViewPos - WorldPos);
                 vec3 norm = normalize(Normal);
-                float softEdge = pow(abs(dot(viewDir, norm)), 1.6);
+                float facing = abs(dot(viewDir, norm));
+                float softEdge = pow(facing, 1.8);
+                float coreGlow = pow(facing, 5.0) * 0.65;
+                float beamProfile = softEdge + coreGlow;
                 
                 float hazeFactor = clamp(uHazeDensity, 0.0, 1.0) * 0.48;
-                float alpha = softEdge * lengthFade * uIntensity * hazeFactor;
+                float alpha = beamProfile * lengthFade * uIntensity * hazeFactor;
                 alpha = clamp(alpha, 0.0, 0.85);
                 
                 FragColor = vec4(uColor * alpha, alpha);

@@ -330,6 +330,22 @@ public class LwjglStageWindow {
                 beamShader.setUniform("uModel", modelMatrix);
                 beamMesh.render();
 
+                // Render Emissive Lens Glow at fixture aperture
+                discShader.use();
+                discShader.setUniform("uView", view);
+                discShader.setUniform("uProjection", proj);
+                discShader.setUniform("uColor", state.color());
+                discShader.setUniform("uIntensity", Math.min(1.0f, state.intensity() * 1.1f));
+                float lensRadius = beamOrigin.topRadius() * 1.15f;
+                modelMatrix.identity()
+                        .translate(state.worldPos())
+                        .rotateY((float) Math.toRadians(state.yaw()))
+                        .rotateX((float) Math.toRadians(-state.pitch()))
+                        .translate(0.0f, beamOrigin.lensOffsetY() - 0.004f, 0.0f)
+                        .scale(lensRadius, 1.0f, lensRadius);
+                discShader.setUniform("uModel", modelMatrix);
+                discMesh.render();
+
                 // Render Luminous Floor Spot Disc if beam hits stage floor
                 if (state.hitsFloor()) {
                     discShader.use();
