@@ -73,7 +73,7 @@ public final class StageShaders {
                         float atten = (rangeFade * rangeFade) / (1.0 + 0.045 * dist * dist);
                         
                         float diff = max(dot(norm, lightDir), 0.0);
-                        vec3 diffuse = diff * uSpotlights[i].color * (uSpotlights[i].intensity * 2.2) * atten * spotFactor;
+                        vec3 diffuse = diff * uSpotlights[i].color * (uSpotlights[i].intensity * 1.35) * atten * spotFactor;
                         
                         vec3 halfwayDir = normalize(lightDir + viewDir);
                         float spec = pow(max(dot(norm, halfwayDir), 0.0), 32.0);

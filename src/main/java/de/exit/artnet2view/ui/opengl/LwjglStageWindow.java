@@ -345,21 +345,6 @@ public class LwjglStageWindow {
                         .scale(lensRadius, 1.0f, lensRadius);
                 discShader.setUniform("uModel", modelMatrix);
                 discMesh.render();
-
-                // Render Luminous Floor Spot Disc if beam hits stage floor
-                if (state.hitsFloor()) {
-                    discShader.use();
-                    discShader.setUniform("uView", view);
-                    discShader.setUniform("uProjection", proj);
-                    discShader.setUniform("uColor", state.color());
-                    discShader.setUniform("uIntensity", state.intensity() * 1.5f);
-
-                    modelMatrix.identity()
-                            .translate(state.floorHitPos())
-                            .scale(state.baseRadius(), 1.0f, state.baseRadius());
-                    discShader.setUniform("uModel", modelMatrix);
-                    discMesh.render();
-                }
             }
 
             glDepthMask(true);
