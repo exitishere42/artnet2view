@@ -65,8 +65,8 @@ public final class StageShaders {
                     float dist = length(uSpotlights[i].position - FragPos);
                     
                     float theta = dot(lightDir, normalize(-uSpotlights[i].direction));
-                    float epsilon = uSpotlights[i].innerCutoff - uSpotlights[i].outerCutoff;
-                    float spotFactor = clamp((theta - uSpotlights[i].outerCutoff) / max(epsilon, 0.0001), 0.0, 1.0);
+                    float spotFactor = smoothstep(uSpotlights[i].outerCutoff, uSpotlights[i].innerCutoff, theta);
+                    spotFactor = spotFactor * spotFactor;
                     
                     if (spotFactor > 0.0 && dist < uSpotlights[i].range) {
                         float rangeFade = clamp(1.0 - (dist / uSpotlights[i].range), 0.0, 1.0);
