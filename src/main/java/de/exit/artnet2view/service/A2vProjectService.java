@@ -127,7 +127,7 @@ public class A2vProjectService {
                 Instant.now()
         );
 
-        double hangHeight = -4.50; // 4.5 Meter über Bühnenboden
+        double hangHeight = -5.50; // 5.5 Meter über Bühnenboden
 
         // 1. Fronttraverse (13,00 m gesamt: 2x 3-Punkt-Ecke 0.5m + 4x 3-Punkt 3m)
         project.addTruss(new TrussElement(1L, de.exit.artnet2view.core.model.TrussType.TRI_CORNER_90, new de.exit.artnet2view.core.model.Transform3D(-6.25, hangHeight, 0.25, 0, 0, 0)));
@@ -208,7 +208,7 @@ public class A2vProjectService {
                 0,
                 41,
                 2,
-                new de.exit.artnet2view.core.model.Transform3D(0.0, hangHeight - 0.22, 0.0, 60.0, 0.0, 0.0),
+                new de.exit.artnet2view.core.model.Transform3D(0.0, hangHeight - 0.22, 0.0, 35.0, 0.0, 0.0),
                 false,
                 false,
                 50.0,
@@ -236,18 +236,18 @@ public class A2vProjectService {
 
         record FrontSpotSpec(double x, String name, de.exit.artnet2view.core.fixture.DmxMode mode, int startCh, double pitch, double beamAngle) {}
         java.util.List<FrontSpotSpec> frontSpots = java.util.List.of(
-                new FrontSpotSpec(-5.70, "INVOLIGHT - COBPAR65T (1)", cobRgb6Ch, 43, 45.0, 38.0),
-                new FrontSpotSpec(-5.00, "INVOLIGHT - COBPAR70WH (1)", cobWhite2Ch, 49, 45.0, 38.0),
-                new FrontSpotSpec(-4.15, "INVOLIGHT - COBPAR90T/BK (1)", cobRgb6Ch, 51, 45.0, 38.0),
-                new FrontSpotSpec(-3.10, "INVOLIGHT - COBPAR100W (1)", cob100w3Ch, 57, 45.0, 42.0),
-                new FrontSpotSpec(-2.00, "INVOLIGHT - COBPAR90T/BK (2)", cobRgb6Ch, 60, 45.0, 38.0),
-                new FrontSpotSpec(-0.80, "INVOLIGHT - COBPAR70WH (2)", cobWhite2Ch, 66, 40.0, 38.0),
-                new FrontSpotSpec(0.10, "INVOLIGHT - COBPAR70WH (3)", cobWhite2Ch, 68, 40.0, 38.0),
-                new FrontSpotSpec(1.30, "INVOLIGHT - COBPAR90T/BK (3)", cobRgb6Ch, 70, 45.0, 38.0),
-                new FrontSpotSpec(2.50, "INVOLIGHT - COBPAR100W (2)", cob100w3Ch, 76, 45.0, 42.0),
-                new FrontSpotSpec(3.60, "INVOLIGHT - COBPAR90T/BK (4)", cobRgb6Ch, 79, 45.0, 38.0),
-                new FrontSpotSpec(4.70, "INVOLIGHT - COBPAR70WH (4)", cobWhite2Ch, 85, 45.0, 38.0),
-                new FrontSpotSpec(5.65, "INVOLIGHT - COBPAR65T (2)", cobRgb6Ch, 87, 45.0, 38.0)
+                new FrontSpotSpec(-5.70, "INVOLIGHT - COBPAR65T (1)", cobRgb6Ch, 43, 30.0, 38.0),
+                new FrontSpotSpec(-5.00, "INVOLIGHT - COBPAR70WH (1)", cobWhite2Ch, 49, 30.0, 38.0),
+                new FrontSpotSpec(-4.15, "INVOLIGHT - COBPAR90T/BK (1)", cobRgb6Ch, 51, 30.0, 38.0),
+                new FrontSpotSpec(-3.10, "INVOLIGHT - COBPAR100W (1)", cob100w3Ch, 57, 30.0, 42.0),
+                new FrontSpotSpec(-2.00, "INVOLIGHT - COBPAR90T/BK (2)", cobRgb6Ch, 60, 30.0, 38.0),
+                new FrontSpotSpec(-0.80, "INVOLIGHT - COBPAR70WH (2)", cobWhite2Ch, 66, 28.0, 38.0),
+                new FrontSpotSpec(0.10, "INVOLIGHT - COBPAR70WH (3)", cobWhite2Ch, 68, 28.0, 38.0),
+                new FrontSpotSpec(1.30, "INVOLIGHT - COBPAR90T/BK (3)", cobRgb6Ch, 70, 30.0, 38.0),
+                new FrontSpotSpec(2.50, "INVOLIGHT - COBPAR100W (2)", cob100w3Ch, 76, 30.0, 42.0),
+                new FrontSpotSpec(3.60, "INVOLIGHT - COBPAR90T/BK (4)", cobRgb6Ch, 79, 30.0, 38.0),
+                new FrontSpotSpec(4.70, "INVOLIGHT - COBPAR70WH (4)", cobWhite2Ch, 85, 30.0, 38.0),
+                new FrontSpotSpec(5.65, "INVOLIGHT - COBPAR65T (2)", cobRgb6Ch, 87, 30.0, 38.0)
         );
         for (int i = 0; i < frontSpots.size(); i++) {
             FrontSpotSpec spec = frontSpots.get(i);
