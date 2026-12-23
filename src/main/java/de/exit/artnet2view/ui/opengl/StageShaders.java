@@ -192,7 +192,8 @@ public final class StageShaders {
                 float beamProfile = softEdge + coreGlow;
                 
                 float hazeFactor = clamp(uHazeDensity, 0.0, 1.0) * 0.48;
-                float alpha = beamProfile * lengthFade * uIntensity * hazeFactor;
+                float lowDimmerFade = smoothstep(0.06, 0.22, uIntensity);
+                float alpha = beamProfile * lengthFade * uIntensity * lowDimmerFade * hazeFactor;
                 alpha = clamp(alpha, 0.0, 0.85);
                 
                 FragColor = vec4(uColor * alpha, alpha);

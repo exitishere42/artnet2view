@@ -293,10 +293,10 @@ public class LwjglStageWindow {
                 }
             }
 
-            // 3. Render Volumetric Beams & Lens Glow (Soft Alpha Blending to prevent whiteout stacking)
+            // 3. Render Volumetric Beams & Lens Glow (Premultiplied Alpha Blending to prevent darkening and whiteout stacking)
             glDisable(GL_CULL_FACE);
             glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+            glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
             glDepthMask(false); // Disable depth write for transparent volumetric cones
 
             for (Fixture f : fixtures) {

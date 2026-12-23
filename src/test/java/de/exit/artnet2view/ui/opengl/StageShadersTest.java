@@ -16,11 +16,12 @@ class StageShadersTest {
     }
 
     @Test
-    @DisplayName("Beam fragment shader uses soft core falloff and haze density")
+    @DisplayName("Beam fragment shader uses soft core falloff, haze density, and low-dimmer fade")
     void beamShaderUsesSoftCoreFalloff() {
         assertThat(StageShaders.BEAM_FRAGMENT_SHADER)
                 .contains("uHazeDensity")
                 .contains("coreGlow")
-                .contains("softEdge");
+                .contains("softEdge")
+                .contains("lowDimmerFade");
     }
 }
