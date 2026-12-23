@@ -111,8 +111,8 @@ public final class FixtureDmxEvaluator {
 
                 boolean warmWhite = isWarmWhiteFixture(fixture);
                 int defaultR = 255;
-                int defaultG = warmWhite ? 199 : 255;
-                int defaultB = warmWhite ? 122 : 255;
+                int defaultG = warmWhite ? 214 : 255;
+                int defaultB = warmWhite ? 170 : 255;
 
                 r = (rOff >= 0) ? buffer.getChannel(universe, start + rOff) : defaultR;
                 g = (gOff >= 0) ? buffer.getChannel(universe, start + gOff) : defaultG;

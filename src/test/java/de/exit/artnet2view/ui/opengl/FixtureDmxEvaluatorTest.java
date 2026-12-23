@@ -122,14 +122,14 @@ class FixtureDmxEvaluatorTest {
         FixtureDmxEvaluator.LightState state100 = FixtureDmxEvaluator.evaluate(cob100, buffer);
         FixtureDmxEvaluator.LightState stateStrobe = FixtureDmxEvaluator.evaluate(gigastrobe, buffer);
 
-        // Warm white: R > G > B (e.g. ~1.0, ~0.78, ~0.48)
+        // Warm white 3200K: R > G > B (e.g. ~1.0, ~0.84, ~0.67)
         assertThat(state70.color().x).isGreaterThan(0.95f);
-        assertThat(state70.color().y).isBetween(0.70f, 0.85f);
-        assertThat(state70.color().z).isBetween(0.40f, 0.58f);
+        assertThat(state70.color().y).isBetween(0.75f, 0.90f);
+        assertThat(state70.color().z).isBetween(0.55f, 0.72f);
 
         assertThat(state100.color().x).isGreaterThan(0.95f);
-        assertThat(state100.color().y).isBetween(0.70f, 0.85f);
-        assertThat(state100.color().z).isBetween(0.40f, 0.58f);
+        assertThat(state100.color().y).isBetween(0.75f, 0.90f);
+        assertThat(state100.color().z).isBetween(0.55f, 0.72f);
 
         // Gigastrobe stays cool/neutral xenon white when flash rate > 10 during flash phase
         buffer.setChannel(0, 6, 255); // Dimmer = 255
